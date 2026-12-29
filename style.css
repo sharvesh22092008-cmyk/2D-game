@@ -376,6 +376,12 @@ button:active {
   text-transform: uppercase;
 }
 
+.barrier-phase {
+  min-height: 18px;
+  color: var(--rust);
+  letter-spacing: 0.04em;
+}
+
 .barrier-status > div {
   display: flex;
   align-items: center;

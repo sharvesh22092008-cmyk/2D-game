@@ -96,6 +96,10 @@ let targetApertureReached = 0;
 let apertureParticleHits = new Set();
 let barrierContacts = new Set();
 let barrierPulse = new Map();
+let barrierCycleStart = performance.now();
+let barrierCyclePhase = 0;
+
+const BARRIER_PHASE_DURATION = 4000;
 
 const SILO_BARRIERS = [
   { id: "red-1", x: 438, y: 258, width: 18, height: 70, color: "red", active: true },
@@ -441,25 +445,26 @@ const BARRIER_COLORS = {
 };
 
 function updateBarrierStates() {
-  const collimatorsAligned = level.mirrors.every(mirror =>
-    mirror.rotation === mirror.target &&
-    mirror.alignment === mirror.targetAlignment &&
-    mirror.aperture === mirror.targetAperture
+  const elapsed = performance.now() - barrierCycleStart;
+  barrierCyclePhase = Math.floor(elapsed / BARRIER_PHASE_DURATION) % 3;
+  const activeColor = ["red", "amber", "cyan"][barrierCyclePhase];
+  const remaining = Math.max(
+    0,
+    BARRIER_PHASE_DURATION - (elapsed % BARRIER_PHASE_DURATION)
   );
 
   SILO_BARRIERS.forEach(barrier => {
-    if (barrier.color === "red") barrier.active = true;
-    if (barrier.color === "amber") {
-      barrier.active = level.mirrors.some(mirror => mirror.aperture === 1);
-    }
-    if (barrier.color === "cyan") {
-      barrier.active = !collimatorsAligned;
-    }
+    barrier.active = barrier.color === activeColor;
   });
 
   const red = SILO_BARRIERS.filter(item => item.color === "red");
   const amber = SILO_BARRIERS.filter(item => item.color === "amber");
   const cyan = SILO_BARRIERS.filter(item => item.color === "cyan");
+  const phaseStatus = document.getElementById("barrierPhaseStatus");
+  if (phaseStatus) {
+    phaseStatus.textContent =
+      `PHASE ${barrierCyclePhase + 1} // ${activeColor.toUpperCase()} ACTIVE // ${(remaining / 1000).toFixed(1)}S`;
+  }
 
   if (redBarrierStatus) {
     redBarrierStatus.textContent = `RED: ${red.some(item => item.active) ? "ACTIVE" : "OPEN"}${barrierContacts.has("red") ? " // HIT" : ""}`;
@@ -970,7 +975,8 @@ function resetParticles() {
       progress: (length / 26) * i,
       speed: 72 + (i % 5) * 8,
       size: 2.5 + (i % 4) * 0.7,
-      offset: laneOffset
+      offset: laneOffset,
+      blockedUntil: 0
     });
   }
 }
@@ -985,7 +991,15 @@ function updateGrainParticles(deltaSeconds) {
   targetHit = false;
 
   grainParticles.forEach(particle => {
-    particle.progress = (particle.progress + particle.speed * deltaSeconds) % length;
+    const blocked = particle.blockedUntil && now < particle.blockedUntil;
+    if (blocked) {
+      particle.progress = Math.max(
+        0,
+        particle.progress - particle.speed * deltaSeconds * 1.2
+      );
+    } else {
+      particle.progress = (particle.progress + particle.speed * deltaSeconds) % length;
+    }
     const position = pointAlongBeam(particle.progress);
     const perpendicularOffset = particle.offset;
     const beamIndex = Math.min(
@@ -1062,6 +1076,7 @@ function updateGrainParticles(deltaSeconds) {
       ) {
         barrierContacts.add(barrier.color);
         barrierPulse.set(barrier.id, now);
+        particle.blockedUntil = now + 260;
         chuteHit = true;
       }
     });
@@ -1145,6 +1160,7 @@ function resetLevel() {
   moves = 0;
   won = false;
   selectedMirrorIndex = -1;
+  barrierCycleStart = performance.now();
   winBanner.hidden = true;
   levelName.textContent = String(levelIndex + 1).padStart(2, "0");
   levelCards.forEach((card, index) => {
