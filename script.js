@@ -112,8 +112,32 @@ const SILO_BARRIERS = [
 ];
 
 const CLOGGED_AUGERS = [
-  { id: "hopper-a", x: 390, y: 538, radius: 36, clogged: true },
-  { id: "hopper-b", x: 610, y: 548, radius: 34, clogged: true }
+  {
+    id: "hopper-a",
+    x: 390,
+    y: 538,
+    radius: 36,
+    clogged: true,
+    path: [
+      { x: 350, y: 538 },
+      { x: 430, y: 538 }
+    ],
+    speed: 0.00018,
+    phase: 0.2
+  },
+  {
+    id: "hopper-b",
+    x: 610,
+    y: 548,
+    radius: 34,
+    clogged: true,
+    path: [
+      { x: 610, y: 520 },
+      { x: 610, y: 584 }
+    ],
+    speed: 0.00016,
+    phase: 0.75
+  }
 ];
 
 function cloneLevel(level) {
@@ -535,11 +559,49 @@ function updateAugerStatus() {
   }
 }
 
+function getMovingAugerPosition(auger, timestamp) {
+  if (!auger.path || auger.path.length < 2) {
+    return { x: auger.x, y: auger.y };
+  }
+
+  const start = auger.path[0];
+  const end = auger.path[1];
+  const cycle = ((timestamp * auger.speed + auger.phase) % 2);
+  const progress = cycle <= 1 ? cycle : 2 - cycle;
+  const eased = 0.5 - Math.cos(progress * Math.PI) / 2;
+
+  return {
+    x: start.x + (end.x - start.x) * eased,
+    y: start.y + (end.y - start.y) * eased
+  };
+}
+
+function drawAugerPaths() {
+  ctx.save();
+  ctx.strokeStyle = "rgba(48, 49, 40, 0.42)";
+  ctx.lineWidth = 3;
+  ctx.setLineDash([8, 8]);
+
+  CLOGGED_AUGERS.forEach(auger => {
+    if (!auger.path || auger.path.length < 2) return;
+    ctx.beginPath();
+    ctx.moveTo(auger.path[0].x, auger.path[0].y);
+    ctx.lineTo(auger.path[1].x, auger.path[1].y);
+    ctx.stroke();
+  });
+
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
 function drawCloggedAugers() {
   const now = performance.now();
   ctx.save();
 
   CLOGGED_AUGERS.forEach((auger, index) => {
+    const position = getMovingAugerPosition(auger, now);
+    auger.x = position.x;
+    auger.y = position.y;
     const pulsing = (now - (augerPulse.get(auger.id) || 0)) < 240;
     const cleared = clearedAugers.has(auger.id);
 
@@ -1036,6 +1098,8 @@ function resetParticles() {
   clearedAugers = new Set();
   CLOGGED_AUGERS.forEach(auger => {
     auger.hitCount = 0;
+    auger.x = auger.path ? auger.path[0].x : auger.x;
+    auger.y = auger.path ? auger.path[0].y : auger.y;
   });
   wallHit = false;
   chuteHit = false;
@@ -1162,6 +1226,9 @@ function updateGrainParticles(deltaSeconds) {
     });
 
     CLOGGED_AUGERS.forEach(auger => {
+      const movingPosition = getMovingAugerPosition(auger, now);
+      auger.x = movingPosition.x;
+      auger.y = movingPosition.y;
       const distance = Math.hypot(position.x - auger.x, position.y - auger.y);
       if (distance <= auger.radius + particle.size) {
         if (!clearedAugers.has(auger.id)) {
@@ -1240,6 +1307,7 @@ function render() {
   drawElevatorEnvironment();
   drawSiloChutes();
   drawSiloBarriers();
+  drawAugerPaths();
   drawCloggedAugers();
   drawGrid();
   drawWalls();
