@@ -21,6 +21,7 @@ const alignRight = document.getElementById("alignRight");
 const apertureButton = document.getElementById("apertureButton");
 const alignmentStatus = document.getElementById("alignmentStatus");
 const parallelRayStatus = document.getElementById("parallelRayStatus");
+const apertureIndicator = document.getElementById("apertureIndicator");
 
 const LEVELS = [
   {
@@ -89,6 +90,7 @@ let selectedMirrorIndex = -1;
 let parallelRayPaths = [];
 let parallelRayAlignment = 0;
 let targetApertureReached = 0;
+let apertureParticleHits = new Set();
 
 function cloneLevel(level) {
   return JSON.parse(JSON.stringify(level));
@@ -486,7 +488,8 @@ function calculateBeam() {
   generateParallelRayPaths();
   const raysAligned = parallelRayAlignment === (level.parallelRayCount || 3);
   const aperturesAligned = targetApertureReached === (level.parallelRayCount || 3);
-  won = receiverReached && collimatorsAligned && raysAligned && aperturesAligned;
+  const particlesLocked = apertureParticleHits.size >= (level.parallelRayCount || 3);
+  won = receiverReached && collimatorsAligned && raysAligned && aperturesAligned && particlesLocked;
   winBanner.hidden = !won;
   if (won) moveCount.textContent = `${moves} MOVES // OPEN`;
   else moveCount.textContent = `${moves} MOVES`;
@@ -672,6 +675,60 @@ function drawParallelRays() {
   ctx.restore();
 }
 
+function drawTargetAperture() {
+  const aperture = level.targetAperture || level.receiver;
+  const center = getCellCenter(aperture.x, aperture.y);
+  const size = getCellSize();
+  const particleLocked = apertureParticleHits.size >= (level.parallelRayCount || 3);
+  const fullLocked = won || particleLocked;
+
+  ctx.save();
+  ctx.translate(center.x, center.y);
+
+  ctx.fillStyle = "#24251f";
+  ctx.strokeStyle = fullLocked ? "#f3c95a" : "#6f3b2e";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(0, 0, size * 0.42, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = fullLocked ? "#f2d56f" : "#171914";
+  ctx.beginPath();
+  ctx.arc(0, 0, size * 0.29, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = fullLocked ? "#fff4ad" : "#c1ae79";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, 0, size * 0.34, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.setLineDash([6, 5]);
+  ctx.beginPath();
+  ctx.arc(0, 0, size * 0.37, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.strokeStyle = "#303128";
+  ctx.lineWidth = 4;
+  [-1, 1].forEach(side => {
+    ctx.beginPath();
+    ctx.moveTo(side * size * 0.42, -size * 0.12);
+    ctx.lineTo(side * size * 0.58, -size * 0.12);
+    ctx.moveTo(side * size * 0.42, size * 0.12);
+    ctx.lineTo(side * size * 0.58, size * 0.12);
+    ctx.stroke();
+  });
+
+  ctx.fillStyle = fullLocked ? "#fff3b1" : "#303128";
+  ctx.font = "700 11px Courier New";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(fullLocked ? "LOCKED" : "TARGET", 0, size * 0.58);
+  ctx.restore();
+}
+
 function getBeamLength() {
   let length = 0;
   for (let i = 1; i < beamPoints.length; i += 1) {
@@ -800,9 +857,12 @@ function calculateParallelRayAlignment() {
 function resetParticles() {
   grainParticles = [];
   mirrorPulse = new Map();
+  apertureParticleHits = new Set();
   wallHit = false;
   chuteHit = false;
   targetHit = false;
+
+  updateApertureIndicator();
 
   const length = getBeamLength();
   if (length <= 0) return;
@@ -877,6 +937,21 @@ function updateGrainParticles(deltaSeconds) {
       targetHit = true;
     }
 
+    const aperture = level.targetAperture || level.receiver;
+    const apertureCenter = getCellCenter(aperture.x, aperture.y);
+    const apertureRadius = size * 0.43;
+    if (Math.hypot(position.x - apertureCenter.x, position.y - apertureCenter.y) <= apertureRadius) {
+      const laneCount = level.parallelRayCount || 3;
+      const laneOffset = particle.offset;
+      const spacing = size * 0.11;
+      const laneIndex = Math.max(
+        0,
+        Math.min(laneCount - 1, Math.round((laneOffset / spacing) + (laneCount - 1) / 2))
+      );
+      apertureParticleHits.add(laneIndex);
+      targetHit = true;
+    }
+
     const chuteZones = [
       { x: 437, y: 148, width: 20, height: 322 },
       { x: 525, y: 148, width: 20, height: 322 },
@@ -885,6 +960,19 @@ function updateGrainParticles(deltaSeconds) {
     ];
     if (chuteZones.some(zone => pointInRect(position, zone, particle.size))) chuteHit = true;
   });
+
+  updateApertureIndicator();
+}
+
+function updateApertureIndicator() {
+  if (!apertureIndicator) return;
+  const laneCount = level.parallelRayCount || 3;
+  const locked = apertureParticleHits.size >= laneCount;
+
+  apertureIndicator.classList.toggle("success", locked);
+  apertureIndicator.querySelector("strong").textContent = locked
+    ? "APERTURE LOCK: SUCCESS"
+    : `APERTURE LOCK: ${apertureParticleHits.size} / ${laneCount} PARTICLES`;
 }
 
 function drawGrainParticles() {
@@ -941,6 +1029,7 @@ function render() {
   drawSource();
   level.mirrors.forEach(drawMirror);
   drawReceiver();
+  drawTargetAperture();
   drawGrainParticles();
 }
 
