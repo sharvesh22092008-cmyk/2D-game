@@ -120,7 +120,10 @@ const SILO_BARRIERS = [
   { id: "red-1", x: 438, y: 258, width: 18, height: 70, color: "red", active: true },
   { id: "amber-1", x: 525, y: 314, width: 20, height: 64, color: "amber", active: true },
   { id: "cyan-1", x: 616, y: 282, width: 20, height: 58, color: "cyan", active: true },
-  { id: "cyan-2", x: 344, y: 488, width: 20, height: 28, color: "cyan", active: true }
+  { id: "cyan-2", x: 344, y: 488, width: 20, height: 28, color: "cyan", active: true },
+  { id: "red-finale", x: 276, y: 584, width: 42, height: 32, color: "red", active: true, finale: true },
+  { id: "amber-finale", x: 444, y: 344, width: 38, height: 32, color: "amber", active: true, finale: true },
+  { id: "cyan-finale", x: 462, y: 104, width: 36, height: 32, color: "cyan", active: true, finale: true }
 ];
 
 const CLOGGED_AUGERS = [
@@ -134,6 +137,10 @@ const CLOGGED_AUGERS = [
       { x: 350, y: 538 },
       { x: 430, y: 538 }
     ],
+    finalePath: [
+      { x: 240, y: 600 },
+      { x: 360, y: 600 }
+    ],
     speed: 0.00018,
     phase: 0.2
   },
@@ -146,6 +153,10 @@ const CLOGGED_AUGERS = [
     path: [
       { x: 610, y: 520 },
       { x: 610, y: 584 }
+    ],
+    finalePath: [
+      { x: 480, y: 300 },
+      { x: 480, y: 420 }
     ],
     speed: 0.00016,
     phase: 0.75
@@ -491,6 +502,7 @@ const BARRIER_COLORS = {
 function updateBarrierStates() {
   if (level.tutorial) {
     SILO_BARRIERS.forEach(barrier => {
+      if (barrier.finale && !level.finale) return;
       barrier.active = false;
     });
     if (document.getElementById("barrierPhaseStatus")) {
@@ -504,20 +516,25 @@ function updateBarrierStates() {
   }
 
   const elapsed = performance.now() - barrierCycleStart;
-  barrierCyclePhase = Math.floor(elapsed / BARRIER_PHASE_DURATION) % 3;
+  const cycleDuration = level.finale ? 3000 : BARRIER_PHASE_DURATION;
+  barrierCyclePhase = Math.floor(elapsed / cycleDuration) % 3;
   const activeColor = ["red", "amber", "cyan"][barrierCyclePhase];
   const remaining = Math.max(
     0,
-    BARRIER_PHASE_DURATION - (elapsed % BARRIER_PHASE_DURATION)
+    cycleDuration - (elapsed % cycleDuration)
   );
 
   SILO_BARRIERS.forEach(barrier => {
+    if (barrier.finale && !level.finale) {
+      barrier.active = false;
+      return;
+    }
     barrier.active = barrier.color === activeColor;
   });
 
-  const red = SILO_BARRIERS.filter(item => item.color === "red");
-  const amber = SILO_BARRIERS.filter(item => item.color === "amber");
-  const cyan = SILO_BARRIERS.filter(item => item.color === "cyan");
+  const red = SILO_BARRIERS.filter(item => item.color === "red" && (!item.finale || level.finale));
+  const amber = SILO_BARRIERS.filter(item => item.color === "amber" && (!item.finale || level.finale));
+  const cyan = SILO_BARRIERS.filter(item => item.color === "cyan" && (!item.finale || level.finale));
   const phaseStatus = document.getElementById("barrierPhaseStatus");
   if (phaseStatus) {
     phaseStatus.textContent =
@@ -541,6 +558,7 @@ function drawSiloBarriers() {
 
   ctx.save();
   SILO_BARRIERS.forEach(barrier => {
+    if (barrier.finale && !level.finale) return;
     const palette = BARRIER_COLORS[barrier.color];
     const pulsing = (now - (barrierPulse.get(barrier.id) || 0)) < 220;
     ctx.fillStyle = barrier.active ? palette.active : palette.inactive;
@@ -588,12 +606,17 @@ function updateAugerStatus() {
 }
 
 function getMovingAugerPosition(auger, timestamp) {
-  if (!auger.path || auger.path.length < 2) {
+  let path = auger.path;
+  if (level.finale && auger.finalePath) {
+    path = auger.finalePath;
+  }
+
+  if (!path || path.length < 2) {
     return { x: auger.x, y: auger.y };
   }
 
-  const start = auger.path[0];
-  const end = auger.path[1];
+  const start = path[0];
+  const end = path[1];
   const cycle = ((timestamp * auger.speed + auger.phase) % 2);
   const progress = cycle <= 1 ? cycle : 2 - cycle;
   const eased = 0.5 - Math.cos(progress * Math.PI) / 2;
@@ -611,10 +634,12 @@ function drawAugerPaths() {
   ctx.setLineDash([8, 8]);
 
   CLOGGED_AUGERS.forEach(auger => {
-    if (!auger.path || auger.path.length < 2) return;
+    if (level.tutorial) return;
+    const path = level.finale && auger.finalePath ? auger.finalePath : auger.path;
+    if (!path || path.length < 2) return;
     ctx.beginPath();
-    ctx.moveTo(auger.path[0].x, auger.path[0].y);
-    ctx.lineTo(auger.path[1].x, auger.path[1].y);
+    ctx.moveTo(path[0].x, path[0].y);
+    ctx.lineTo(path[1].x, path[1].y);
     ctx.stroke();
   });
 
@@ -1254,8 +1279,9 @@ function resetParticles() {
   clearedAugers = new Set();
   CLOGGED_AUGERS.forEach(auger => {
     auger.hitCount = 0;
-    auger.x = auger.path ? auger.path[0].x : auger.x;
-    auger.y = auger.path ? auger.path[0].y : auger.y;
+    const path = level.finale && auger.finalePath ? auger.finalePath : auger.path;
+    auger.x = path ? path[0].x : auger.x;
+    auger.y = path ? path[0].y : auger.y;
   });
   wallHit = false;
   chuteHit = false;
@@ -1391,6 +1417,7 @@ function updateGrainParticles(deltaSeconds) {
     }
 
     SILO_BARRIERS.forEach(barrier => {
+      if (barrier.finale && !level.finale) return;
       if (
         barrier.active &&
         pointInRect(position, barrier, particle.size)
@@ -1421,7 +1448,8 @@ function updateGrainParticles(deltaSeconds) {
 
           const hitCount = (auger.hitCount || 0) + 1;
           auger.hitCount = hitCount;
-          if (hitCount >= 18) clearedAugers.add(auger.id);
+          const clearCount = level.finale ? 12 : 18;
+          if (hitCount >= clearCount) clearedAugers.add(auger.id);
         }
       }
     });
