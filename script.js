@@ -1020,6 +1020,45 @@ function pointInRect(point, rect, padding = 0) {
     point.y <= rect.y + rect.height + padding;
 }
 
+function distanceToSegment(point, start, end) {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const lengthSquared = dx * dx + dy * dy;
+  if (lengthSquared === 0) return Math.hypot(point.x - start.x, point.y - start.y);
+
+  const projection = ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared;
+  const clamped = Math.max(0, Math.min(1, projection));
+  const nearestX = start.x + clamped * dx;
+  const nearestY = start.y + clamped * dy;
+  return Math.hypot(point.x - nearestX, point.y - nearestY);
+}
+
+function getParticleDirection(progress, beamLength) {
+  if (beamPoints.length < 2) return { x: 0, y: 0 };
+
+  let remaining = ((progress % beamLength) + beamLength) % beamLength;
+  for (let i = 1; i < beamPoints.length; i += 1) {
+    const start = beamPoints[i - 1];
+    const end = beamPoints[i];
+    const segmentLength = Math.hypot(end.x - start.x, end.y - start.y);
+    if (remaining <= segmentLength) {
+      return {
+        x: (end.x - start.x) / (segmentLength || 1),
+        y: (end.y - start.y) / (segmentLength || 1)
+      };
+    }
+    remaining -= segmentLength;
+  }
+
+  const start = beamPoints[beamPoints.length - 2];
+  const end = beamPoints[beamPoints.length - 1];
+  const segmentLength = Math.hypot(end.x - start.x, end.y - start.y);
+  return {
+    x: (end.x - start.x) / (segmentLength || 1),
+    y: (end.y - start.y) / (segmentLength || 1)
+  };
+}
+
 function generateParallelRayPaths() {
   const count = level.parallelRayCount || 3;
   const spacing = getCellSize() * 0.11;
@@ -1135,7 +1174,8 @@ function resetParticles() {
       speed: 72 + (i % 5) * 8,
       size: 2.5 + (i % 4) * 0.7,
       offset: laneOffset,
-      blockedUntil: 0
+      blockedUntil: 0,
+      hopperCooldownUntil: 0
     });
   }
 }
@@ -1145,10 +1185,12 @@ function updateGrainParticles(deltaSeconds) {
   if (length <= 0) return;
 
   const now = performance.now();
+  updateBarrierStates();
   wallHit = false;
   chuteHit = false;
   targetHit = false;
   hopperImpact = false;
+  apertureParticleHits = new Set();
 
   grainParticles.forEach(particle => {
     const blocked = particle.blockedUntil && now < particle.blockedUntil;
@@ -1209,7 +1251,15 @@ function updateGrainParticles(deltaSeconds) {
     const aperture = level.targetAperture || level.receiver;
     const apertureCenter = getCellCenter(aperture.x, aperture.y);
     const apertureRadius = size * 0.43;
-    if (Math.hypot(position.x - apertureCenter.x, position.y - apertureCenter.y) <= apertureRadius) {
+    const direction = getParticleDirection(particle.progress, length);
+    const targetDirection = getLastDirection(parallelRayPaths[0] || beamPoints);
+    const directionDot = direction.x * targetDirection.x + direction.y * targetDirection.y;
+    const insideAperture = Math.hypot(
+      position.x - apertureCenter.x,
+      position.y - apertureCenter.y
+    ) <= apertureRadius;
+
+    if (insideAperture && directionDot >= 0.94) {
       const laneCount = level.parallelRayCount || 3;
       const laneOffset = particle.offset;
       const spacing = size * 0.11;
@@ -1221,13 +1271,23 @@ function updateGrainParticles(deltaSeconds) {
       targetHit = true;
     }
 
-    const chuteZones = [
-      { x: 437, y: 148, width: 20, height: 322 },
-      { x: 525, y: 148, width: 20, height: 322 },
-      { x: 616, y: 148, width: 20, height: 322 },
-      { x: 316, y: 480, width: 332, height: 44 }
+    const chuteSegments = [
+      { start: { x: 447, y: 148 }, end: { x: 447, y: 470 } },
+      { start: { x: 535, y: 148 }, end: { x: 535, y: 470 } },
+      { start: { x: 626, y: 148 }, end: { x: 626, y: 470 } },
+      { start: { x: 447, y: 390 }, end: { x: 354, y: 390 } },
+      { start: { x: 354, y: 390 }, end: { x: 354, y: 510 } },
+      { start: { x: 535, y: 420 }, end: { x: 602, y: 420 } },
+      { start: { x: 602, y: 420 }, end: { x: 602, y: 510 } },
+      { start: { x: 626, y: 350 }, end: { x: 680, y: 350 } },
+      { start: { x: 680, y: 350 }, end: { x: 680, y: 510 } },
+      { start: { x: 316, y: 502 }, end: { x: 648, y: 502 } }
     ];
-    if (chuteZones.some(zone => pointInRect(position, zone, particle.size))) chuteHit = true;
+    if (chuteSegments.some(segment =>
+      distanceToSegment(position, segment.start, segment.end) <= particle.size + 4
+    )) {
+      chuteHit = true;
+    }
 
     SILO_BARRIERS.forEach(barrier => {
       if (
@@ -1248,9 +1308,13 @@ function updateGrainParticles(deltaSeconds) {
       const distance = Math.hypot(position.x - auger.x, position.y - auger.y);
       if (distance <= auger.radius + particle.size) {
         if (!clearedAugers.has(auger.id)) {
+          const hopperCooldown = particle.hopperCooldownUntil || 0;
+          if (hopperCooldown > now) return;
+
           augerPulse.set(auger.id, now);
           hopperImpact = true;
           particle.blockedUntil = now + 420;
+          particle.hopperCooldownUntil = now + 620;
           chuteHit = true;
 
           const hitCount = (auger.hitCount || 0) + 1;
