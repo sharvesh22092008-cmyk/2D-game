@@ -29,6 +29,7 @@ const tutorialCard = document.getElementById("tutorialCard");
 const tutorialStep = document.getElementById("tutorialStep");
 const tutorialProgress = document.getElementById("tutorialProgress");
 const winTitle = document.getElementById("winTitle");
+const winDetail = document.getElementById("winDetail");
 
 const LEVELS = [
   {
@@ -93,6 +94,7 @@ const LEVELS = [
 let levelIndex = 0;
 let moves = 0;
 let won = false;
+let completedLevels = new Set();
 let beamPoints = [];
 let grainParticles = [];
 let mirrorPulse = new Map();
@@ -165,6 +167,17 @@ const CLOGGED_AUGERS = [
 
 function cloneLevel(level) {
   return JSON.parse(JSON.stringify(level));
+}
+
+try {
+  const savedLevels = JSON.parse(localStorage.getItem("g1640CompletedLevels") || "[]");
+  completedLevels = new Set(savedLevels);
+  const savedLevel = Number(localStorage.getItem("g1640CurrentLevel"));
+  if (Number.isInteger(savedLevel) && savedLevel >= 0 && savedLevel < LEVELS.length) {
+    levelIndex = savedLevel;
+  }
+} catch (error) {
+  completedLevels = new Set();
 }
 
 let level = cloneLevel(LEVELS[levelIndex]);
@@ -841,12 +854,38 @@ function calculateBeam() {
   const particlesLocked = apertureParticleHits.size >= (level.parallelRayCount || 3);
   won = receiverReached && collimatorsAligned && raysAligned && aperturesAligned && particlesLocked;
   winBanner.hidden = !won;
+  if (won && !completedLevels.has(levelIndex)) {
+    completedLevels.add(levelIndex);
+    try {
+      localStorage.setItem(
+        "g1640CompletedLevels",
+        JSON.stringify(Array.from(completedLevels))
+      );
+    } catch (error) {
+      // The game remains playable when browser storage is unavailable.
+    }
+  }
   if (won && winTitle) {
     winTitle.textContent = level.tutorial
       ? "Tutorial room completed"
       : level.finale
         ? "Granary finale complete"
         : "Receiver illuminated";
+  }
+  if (won && winDetail) {
+    if (level.tutorial) {
+      winDetail.textContent = "Level 01 complete // Level 02 is ready";
+    } else if (level.finale) {
+      winDetail.textContent = "Final calibration complete";
+    } else {
+      winDetail.textContent = "Calibration complete";
+    }
+  }
+  if (won && nextButton) {
+    nextButton.textContent =
+      level.tutorial ? "Continue to Level 02" :
+      levelIndex < LEVELS.length - 1 ? "Continue calibration" :
+      "Replay final level";
   }
   if (won) {
     moveCount.textContent = level.tutorial
@@ -1574,10 +1613,18 @@ function resetLevel() {
   barrierCycleStart = performance.now();
   winBanner.hidden = true;
   if (winTitle) winTitle.textContent = "Receiver illuminated";
+  if (winDetail) winDetail.textContent = "Calibration in progress";
+  if (nextButton) nextButton.textContent = "Next calibration";
   if (tutorialCard) tutorialCard.hidden = !level.tutorial;
   levelName.textContent = String(levelIndex + 1).padStart(2, "0");
+  try {
+    localStorage.setItem("g1640CurrentLevel", String(levelIndex));
+  } catch (error) {
+    // The current level remains available in memory if storage is unavailable.
+  }
   levelCards.forEach((card, index) => {
     card.classList.toggle("active", index === levelIndex);
+    card.classList.toggle("completed", completedLevels.has(index));
   });
   updateCollimatorControls();
   updateTutorialProgress();
@@ -1806,7 +1853,11 @@ document.addEventListener("keydown", event => {
 resetButton.addEventListener("click", resetLevel);
 
 nextButton.addEventListener("click", () => {
-  levelIndex = (levelIndex + 1) % LEVELS.length;
+  if (levelIndex < LEVELS.length - 1) {
+    levelIndex += 1;
+  } else {
+    levelIndex = 0;
+  }
   resetLevel();
 });
 

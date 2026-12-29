@@ -585,6 +585,20 @@ kbd {
   background: var(--amber);
 }
 
+.win-detail {
+  display: block;
+  margin: -10px 0 18px;
+  color: #d8d1bd;
+  font-family: "Courier New", monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.level-card.completed {
+  box-shadow: inset 5px 0 0 var(--amber);
+}
+
 @media (max-width: 820px) {
   .game-shell {
     width: min(680px, calc(100% - 24px));
