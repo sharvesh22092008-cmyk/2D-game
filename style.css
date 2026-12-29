@@ -500,6 +500,44 @@ kbd {
   cursor: pointer;
 }
 
+.tutorial-card {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  width: min(245px, calc(100% - 36px));
+  padding: 14px;
+  color: var(--paper-light);
+  background: rgba(27, 26, 22, 0.88);
+  border: 2px solid var(--amber);
+  box-shadow: 5px 5px 0 rgba(158, 74, 47, 0.72);
+  font-family: "Courier New", monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.tutorial-card p {
+  margin: 0 0 6px;
+  color: var(--amber);
+  letter-spacing: 0.12em;
+}
+
+.tutorial-card strong {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.tutorial-card ol {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.55;
+}
+
+.tutorial-card[hidden] {
+  display: none;
+}
+
 .win-banner {
   position: absolute;
   inset: 50% auto auto 50%;

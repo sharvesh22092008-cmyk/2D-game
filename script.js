@@ -25,11 +25,14 @@ const apertureIndicator = document.getElementById("apertureIndicator");
 const redBarrierStatus = document.getElementById("redBarrierStatus");
 const amberBarrierStatus = document.getElementById("amberBarrierStatus");
 const cyanBarrierStatus = document.getElementById("cyanBarrierStatus");
+const tutorialCard = document.getElementById("tutorialCard");
 
 const LEVELS = [
   {
     name: "Calibration 01",
     grid: 5,
+    tutorial: true,
+    tutorialName: "Basic ray alignment",
     parallelRayCount: 3,
     targetAperture: { x: 4, y: 4 },
     source: { x: 0, y: 2, direction: "right" },
@@ -38,7 +41,7 @@ const LEVELS = [
       { x: 2, y: 2, rotation: 1, target: 1, alignment: -1, targetAlignment: 0, aperture: 1, targetAperture: 0 },
       { x: 2, y: 4, rotation: 1, target: 1, alignment: 1, targetAlignment: 0, aperture: 1, targetAperture: 0 }
     ],
-    fixed: [{ x: 4, y: 0, type: "wall" }, { x: 0, y: 4, type: "wall" }]
+    fixed: []
   },
   {
     name: "Calibration 02",
@@ -478,6 +481,20 @@ const BARRIER_COLORS = {
 };
 
 function updateBarrierStates() {
+  if (level.tutorial) {
+    SILO_BARRIERS.forEach(barrier => {
+      barrier.active = false;
+    });
+    if (document.getElementById("barrierPhaseStatus")) {
+      document.getElementById("barrierPhaseStatus").textContent =
+        "TUTORIAL // BARRIERS DISABLED";
+    }
+    if (redBarrierStatus) redBarrierStatus.textContent = "RED: DISABLED";
+    if (amberBarrierStatus) amberBarrierStatus.textContent = "AMBER: DISABLED";
+    if (cyanBarrierStatus) cyanBarrierStatus.textContent = "CYAN: DISABLED";
+    return;
+  }
+
   const elapsed = performance.now() - barrierCycleStart;
   barrierCyclePhase = Math.floor(elapsed / BARRIER_PHASE_DURATION) % 3;
   const activeColor = ["red", "amber", "cyan"][barrierCyclePhase];
@@ -556,7 +573,9 @@ function drawSiloBarriers() {
 function updateAugerStatus() {
   const status = document.getElementById("augerStatus");
   if (status) {
-    status.textContent = `${CLOGGED_AUGERS.length} HOPPERS // CLEAR ${clearedAugers.size}`;
+    status.textContent = level.tutorial
+      ? "TUTORIAL // NO HOPPERS"
+      : `${CLOGGED_AUGERS.length} HOPPERS // CLEAR ${clearedAugers.size}`;
   }
 }
 
@@ -1385,10 +1404,12 @@ function drawGrainParticles() {
 function render() {
   calculateBeam();
   drawElevatorEnvironment();
-  drawSiloChutes();
-  drawSiloBarriers();
-  drawAugerPaths();
-  drawCloggedAugers();
+  if (!level.tutorial) {
+    drawSiloChutes();
+    drawSiloBarriers();
+    drawAugerPaths();
+    drawCloggedAugers();
+  }
   drawGrid();
   drawWalls();
   drawBeam();
@@ -1408,6 +1429,7 @@ function resetLevel() {
   hoveredMirrorIndex = -1;
   barrierCycleStart = performance.now();
   winBanner.hidden = true;
+  if (tutorialCard) tutorialCard.hidden = !level.tutorial;
   levelName.textContent = String(levelIndex + 1).padStart(2, "0");
   levelCards.forEach((card, index) => {
     card.classList.toggle("active", index === levelIndex);
