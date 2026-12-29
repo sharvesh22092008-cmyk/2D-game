@@ -388,6 +388,16 @@ button:active {
   gap: 7px;
 }
 
+.auger-status {
+  display: grid;
+  gap: 5px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(27, 26, 22, 0.35);
+  font-family: "Courier New", monospace;
+  font-size: 9px;
+  text-transform: uppercase;
+}
+
 .barrier-key {
   width: 18px;
   height: 7px;

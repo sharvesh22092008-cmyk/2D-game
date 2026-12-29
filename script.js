@@ -98,6 +98,9 @@ let barrierContacts = new Set();
 let barrierPulse = new Map();
 let barrierCycleStart = performance.now();
 let barrierCyclePhase = 0;
+let augerPulse = new Map();
+let clearedAugers = new Set();
+let hopperImpact = false;
 
 const BARRIER_PHASE_DURATION = 4000;
 
@@ -106,6 +109,11 @@ const SILO_BARRIERS = [
   { id: "amber-1", x: 525, y: 314, width: 20, height: 64, color: "amber", active: true },
   { id: "cyan-1", x: 616, y: 282, width: 20, height: 58, color: "cyan", active: true },
   { id: "cyan-2", x: 344, y: 488, width: 20, height: 28, color: "cyan", active: true }
+];
+
+const CLOGGED_AUGERS = [
+  { id: "hopper-a", x: 390, y: 538, radius: 36, clogged: true },
+  { id: "hopper-b", x: 610, y: 548, radius: 34, clogged: true }
 ];
 
 function cloneLevel(level) {
@@ -518,6 +526,72 @@ function drawSiloBarriers() {
     );
   });
   ctx.restore();
+}
+
+function updateAugerStatus() {
+  const status = document.getElementById("augerStatus");
+  if (status) {
+    status.textContent = `${CLOGGED_AUGERS.length} HOPPERS // CLEAR ${clearedAugers.size}`;
+  }
+}
+
+function drawCloggedAugers() {
+  const now = performance.now();
+  ctx.save();
+
+  CLOGGED_AUGERS.forEach((auger, index) => {
+    const pulsing = (now - (augerPulse.get(auger.id) || 0)) < 240;
+    const cleared = clearedAugers.has(auger.id);
+
+    ctx.save();
+    ctx.translate(auger.x, auger.y);
+
+    ctx.fillStyle = cleared ? "#777862" : "#6f4938";
+    ctx.strokeStyle = pulsing ? "#fff3b1" : "#303128";
+    ctx.lineWidth = pulsing ? 6 : 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, auger.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#303128";
+    ctx.beginPath();
+    ctx.arc(0, 0, auger.radius * 0.68, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = cleared ? "#c9a84d" : "#c94f43";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, auger.radius * 0.48, -Math.PI * 0.8, Math.PI * 0.35);
+    ctx.stroke();
+
+    if (!cleared) {
+      ctx.fillStyle = "#d7b66a";
+      for (let i = 0; i < 7; i += 1) {
+        const angle = (i / 7) * Math.PI * 2 + index * 0.35;
+        const x = Math.cos(angle) * auger.radius * 0.38;
+        const y = Math.sin(angle) * auger.radius * 0.38;
+        ctx.beginPath();
+        ctx.arc(x, y, 3.5 + (i % 2), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      ctx.strokeStyle = "#d7b66a";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-12, 0);
+      ctx.lineTo(-4, 8);
+      ctx.lineTo(13, -9);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = "#303128";
+    ctx.fillRect(-auger.radius - 8, auger.radius - 5, auger.radius * 2 + 16, 10);
+    ctx.restore();
+  });
+
+  ctx.restore();
+  updateAugerStatus();
 }
 
 function directionAfterMirror(direction, rotation) {
@@ -958,6 +1032,11 @@ function resetParticles() {
   apertureParticleHits = new Set();
   barrierContacts = new Set();
   barrierPulse = new Map();
+  augerPulse = new Map();
+  clearedAugers = new Set();
+  CLOGGED_AUGERS.forEach(auger => {
+    auger.hitCount = 0;
+  });
   wallHit = false;
   chuteHit = false;
   targetHit = false;
@@ -989,6 +1068,7 @@ function updateGrainParticles(deltaSeconds) {
   wallHit = false;
   chuteHit = false;
   targetHit = false;
+  hopperImpact = false;
 
   grainParticles.forEach(particle => {
     const blocked = particle.blockedUntil && now < particle.blockedUntil;
@@ -1080,6 +1160,22 @@ function updateGrainParticles(deltaSeconds) {
         chuteHit = true;
       }
     });
+
+    CLOGGED_AUGERS.forEach(auger => {
+      const distance = Math.hypot(position.x - auger.x, position.y - auger.y);
+      if (distance <= auger.radius + particle.size) {
+        if (!clearedAugers.has(auger.id)) {
+          augerPulse.set(auger.id, now);
+          hopperImpact = true;
+          particle.blockedUntil = now + 420;
+          chuteHit = true;
+
+          const hitCount = (auger.hitCount || 0) + 1;
+          auger.hitCount = hitCount;
+          if (hitCount >= 18) clearedAugers.add(auger.id);
+        }
+      }
+    });
   });
 
   updateApertureIndicator();
@@ -1144,6 +1240,7 @@ function render() {
   drawElevatorEnvironment();
   drawSiloChutes();
   drawSiloBarriers();
+  drawCloggedAugers();
   drawGrid();
   drawWalls();
   drawBeam();
