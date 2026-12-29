@@ -90,6 +90,7 @@ let chuteHit = false;
 let targetHit = false;
 let lastFrameTime = 0;
 let selectedMirrorIndex = -1;
+let hoveredMirrorIndex = -1;
 let parallelRayPaths = [];
 let parallelRayAlignment = 0;
 let targetApertureReached = 0;
@@ -781,11 +782,26 @@ function drawReceiver() {
   ctx.restore();
 }
 
-function drawMirror(mirror) {
+function drawMirror(mirror, index) {
   const size = getCellSize();
   const center = getCellCenter(mirror.x, mirror.y);
   ctx.save();
   ctx.translate(center.x, center.y);
+
+  if (index === hoveredMirrorIndex || index === selectedMirrorIndex) {
+    ctx.strokeStyle = index === selectedMirrorIndex ? "#fff3bb" : "#e4a83a";
+    ctx.lineWidth = index === selectedMirrorIndex ? 7 : 4;
+    ctx.setLineDash(index === selectedMirrorIndex ? [] : [8, 7]);
+    ctx.beginPath();
+    ctx.arc(0, 0, size * 0.43, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = index === selectedMirrorIndex ? "#303128" : "#9e4a2f";
+    ctx.beginPath();
+    ctx.arc(0, -size * 0.43, size * 0.08, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   ctx.fillStyle = "#b1aa93";
   ctx.strokeStyle = "#292820";
@@ -1314,7 +1330,7 @@ function render() {
   drawBeam();
   drawParallelRays();
   drawSource();
-  level.mirrors.forEach(drawMirror);
+  level.mirrors.forEach((mirror, index) => drawMirror(mirror, index));
   drawReceiver();
   drawTargetAperture();
   drawGrainParticles();
@@ -1325,6 +1341,7 @@ function resetLevel() {
   moves = 0;
   won = false;
   selectedMirrorIndex = -1;
+  hoveredMirrorIndex = -1;
   barrierCycleStart = performance.now();
   winBanner.hidden = true;
   levelName.textContent = String(levelIndex + 1).padStart(2, "0");
@@ -1352,27 +1369,98 @@ function updateCollimatorControls() {
     `Alignment ${alignmentName} // target ${mirror.targetAlignment === -1 ? "left" : mirror.targetAlignment === 1 ? "right" : "center"}`;
 }
 
-canvas.addEventListener("click", event => {
-  if (won) return;
-
+function getCanvasPointer(event) {
   const rect = canvas.getBoundingClientRect();
   const scaleX = canvas.width / rect.width;
   const scaleY = canvas.height / rect.height;
-  const x = (event.clientX - rect.left) * scaleX;
-  const y = (event.clientY - rect.top) * scaleY;
-  const size = getCellSize();
-  const gridX = Math.floor(x / size);
-  const gridY = Math.floor(y / size);
-  const mirror = level.mirrors.find(item => item.x === gridX && item.y === gridY);
+  return {
+    x: (event.clientX - rect.left) * scaleX,
+    y: (event.clientY - rect.top) * scaleY
+  };
+}
 
-  if (mirror) {
-    selectedMirrorIndex = level.mirrors.indexOf(mirror);
-    mirror.rotation = mirror.rotation === 0 ? 1 : 0;
-    moves += 1;
+function findMirrorAtPoint(point) {
+  const size = getCellSize();
+  return level.mirrors.findIndex(mirror => {
+    const center = getCellCenter(mirror.x, mirror.y);
+    return Math.hypot(point.x - center.x, point.y - center.y) <= size * 0.43;
+  });
+}
+
+canvas.addEventListener("mousemove", event => {
+  hoveredMirrorIndex = findMirrorAtPoint(getCanvasPointer(event));
+  canvas.style.cursor = hoveredMirrorIndex >= 0 ? "pointer" : "default";
+  render();
+});
+
+canvas.addEventListener("mouseleave", () => {
+  hoveredMirrorIndex = -1;
+  canvas.style.cursor = "default";
+  render();
+});
+
+canvas.addEventListener("click", event => {
+  if (won) return;
+
+  const point = getCanvasPointer(event);
+  const mirrorIndex = findMirrorAtPoint(point);
+  if (mirrorIndex < 0) {
+    selectedMirrorIndex = -1;
     updateCollimatorControls();
     render();
-    resetParticles();
+    return;
   }
+
+  const mirror = level.mirrors[mirrorIndex];
+  if (selectedMirrorIndex !== mirrorIndex) {
+    selectedMirrorIndex = mirrorIndex;
+    alignmentStatus.textContent =
+      "Selected // left/right side adjusts alignment // center rotates";
+    updateCollimatorControls();
+    alignmentStatus.textContent =
+      "Selected // left/right side adjusts alignment // center rotates";
+    render();
+    resetParticles();
+    return;
+  } else {
+    const center = getCellCenter(mirror.x, mirror.y);
+    const offsetX = point.x - center.x;
+    const size = getCellSize();
+    let mouseAction = "";
+    if (offsetX < -size * 0.12) {
+      mirror.alignment = Math.max(-1, mirror.alignment - 1);
+      mouseAction = "Mouse action // aligned left";
+    } else if (offsetX > size * 0.12) {
+      mirror.alignment = Math.min(1, mirror.alignment + 1);
+      mouseAction = "Mouse action // aligned right";
+    } else {
+      mirror.rotation = mirror.rotation === 0 ? 1 : 0;
+      mouseAction = "Mouse action // collimator rotated";
+    }
+    moves += 1;
+    updateCollimatorControls();
+    alignmentStatus.textContent = mouseAction;
+  }
+  render();
+  resetParticles();
+});
+
+canvas.addEventListener("contextmenu", event => {
+  event.preventDefault();
+  if (won) return;
+
+  const mirrorIndex = findMirrorAtPoint(getCanvasPointer(event));
+  if (mirrorIndex < 0) return;
+
+  selectedMirrorIndex = mirrorIndex;
+  const mirror = level.mirrors[mirrorIndex];
+  mirror.aperture = mirror.aperture === 0 ? 1 : 0;
+  moves += 1;
+  updateCollimatorControls();
+  alignmentStatus.textContent =
+    `Mouse action // aperture ${mirror.aperture === 0 ? "narrow" : "wide"}`;
+  render();
+  resetParticles();
 });
 
 alignLeft.addEventListener("click", () => {
