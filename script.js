@@ -67,6 +67,12 @@ let levelIndex = 0;
 let moves = 0;
 let won = false;
 let beamPoints = [];
+let grainParticles = [];
+let mirrorPulse = new Map();
+let wallHit = false;
+let chuteHit = false;
+let targetHit = false;
+let lastFrameTime = 0;
 
 function cloneLevel(level) {
   return JSON.parse(JSON.stringify(level));
@@ -438,6 +444,12 @@ function calculateBeam() {
       break;
     }
 
+    const wall = level.fixed.find(item => item.type === "wall" && item.x === x && item.y === y);
+    if (wall) {
+      points.push(getCellCenter(x, y));
+      break;
+    }
+
     const key = `${x},${y},${direction}`;
     if (visited.has(key)) break;
     visited.add(key);
@@ -579,6 +591,177 @@ function drawBeam() {
   ctx.restore();
 }
 
+function getBeamLength() {
+  let length = 0;
+  for (let i = 1; i < beamPoints.length; i += 1) {
+    length += Math.hypot(
+      beamPoints[i].x - beamPoints[i - 1].x,
+      beamPoints[i].y - beamPoints[i - 1].y
+    );
+  }
+  return length;
+}
+
+function pointAlongBeam(distance) {
+  if (beamPoints.length < 2) return beamPoints[0] || { x: 0, y: 0 };
+
+  const totalLength = getBeamLength();
+  let remaining = ((distance % totalLength) + totalLength) % totalLength;
+
+  for (let i = 1; i < beamPoints.length; i += 1) {
+    const start = beamPoints[i - 1];
+    const end = beamPoints[i];
+    const segmentLength = Math.hypot(end.x - start.x, end.y - start.y);
+    if (remaining <= segmentLength) {
+      const ratio = segmentLength ? remaining / segmentLength : 0;
+      return {
+        x: start.x + (end.x - start.x) * ratio,
+        y: start.y + (end.y - start.y) * ratio
+      };
+    }
+    remaining -= segmentLength;
+  }
+
+  return beamPoints[beamPoints.length - 1];
+}
+
+function pointInRect(point, rect, padding = 0) {
+  return point.x >= rect.x - padding &&
+    point.x <= rect.x + rect.width + padding &&
+    point.y >= rect.y - padding &&
+    point.y <= rect.y + rect.height + padding;
+}
+
+function resetParticles() {
+  grainParticles = [];
+  mirrorPulse = new Map();
+  wallHit = false;
+  chuteHit = false;
+  targetHit = false;
+
+  const length = getBeamLength();
+  if (length <= 0) return;
+
+  for (let i = 0; i < 26; i += 1) {
+    grainParticles.push({
+      progress: (length / 26) * i,
+      speed: 72 + (i % 5) * 8,
+      size: 2.5 + (i % 4) * 0.7,
+      offset: ((i % 3) - 1) * getCellSize() * 0.045
+    });
+  }
+}
+
+function updateGrainParticles(deltaSeconds) {
+  const length = getBeamLength();
+  if (length <= 0) return;
+
+  const now = performance.now();
+  wallHit = false;
+  chuteHit = false;
+  targetHit = false;
+
+  grainParticles.forEach(particle => {
+    particle.progress = (particle.progress + particle.speed * deltaSeconds) % length;
+    const position = pointAlongBeam(particle.progress);
+    const perpendicularOffset = particle.offset;
+    const beamIndex = Math.min(
+      beamPoints.length - 1,
+      Math.max(1, Math.floor(particle.progress / (length / beamPoints.length)))
+    );
+    const segmentStart = beamPoints[beamIndex - 1];
+    const segmentEnd = beamPoints[beamIndex];
+    let normalX = 0;
+    let normalY = 0;
+    if (segmentStart && segmentEnd) {
+      const dx = segmentEnd.x - segmentStart.x;
+      const dy = segmentEnd.y - segmentStart.y;
+      const segmentLength = Math.hypot(dx, dy) || 1;
+      normalX = -dy / segmentLength;
+      normalY = dx / segmentLength;
+    }
+    position.x += normalX * perpendicularOffset;
+    position.y += normalY * perpendicularOffset;
+    particle.x = position.x;
+    particle.y = position.y;
+
+    const size = getCellSize();
+    level.fixed.forEach(wall => {
+      const center = getCellCenter(wall.x, wall.y);
+      const wallRect = {
+        x: center.x - size * 0.38,
+        y: center.y - size * 0.38,
+        width: size * 0.76,
+        height: size * 0.76
+      };
+      if (pointInRect(position, wallRect, particle.size)) wallHit = true;
+    });
+
+    level.mirrors.forEach((mirror, index) => {
+      const center = getCellCenter(mirror.x, mirror.y);
+      if (Math.hypot(position.x - center.x, position.y - center.y) <= size * 0.38) {
+        mirrorPulse.set(index, now);
+      }
+    });
+
+    const receiverCenter = getCellCenter(level.receiver.x, level.receiver.y);
+    if (Math.hypot(position.x - receiverCenter.x, position.y - receiverCenter.y) <= size * 0.38) {
+      targetHit = true;
+    }
+
+    const chuteZones = [
+      { x: 437, y: 148, width: 20, height: 322 },
+      { x: 525, y: 148, width: 20, height: 322 },
+      { x: 616, y: 148, width: 20, height: 322 },
+      { x: 316, y: 480, width: 332, height: 44 }
+    ];
+    if (chuteZones.some(zone => pointInRect(position, zone, particle.size))) chuteHit = true;
+  });
+}
+
+function drawGrainParticles() {
+  if (grainParticles.length === 0) return;
+
+  const now = performance.now();
+  ctx.save();
+  ctx.shadowColor = won ? "#fff4ad" : "#e8b84d";
+  ctx.shadowBlur = won ? 12 : 7;
+
+  grainParticles.forEach(particle => {
+    if (particle.x === undefined) return;
+
+    const mirrorHit = Array.from(mirrorPulse.values()).some(time => now - time < 180);
+    ctx.fillStyle = won || mirrorHit ? "#fff3bb" : "#efc65c";
+    ctx.beginPath();
+    ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(109, 74, 30, 0.7)";
+    ctx.beginPath();
+    ctx.arc(particle.x - particle.size * 0.35, particle.y - particle.size * 0.25, particle.size * 0.35, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  ctx.restore();
+
+  // Show brief impact sparks at live collisions.
+  if (wallHit || chuteHit || targetHit) {
+    ctx.save();
+    ctx.strokeStyle = targetHit ? "#fff2a6" : "#e9b84d";
+    ctx.lineWidth = 2;
+    grainParticles.slice(0, 8).forEach((particle, index) => {
+      if (particle.x === undefined) return;
+      ctx.beginPath();
+      ctx.moveTo(particle.x - 5, particle.y - 5);
+      ctx.lineTo(particle.x + 5, particle.y + 5);
+      ctx.moveTo(particle.x + 5, particle.y - 5);
+      ctx.lineTo(particle.x - 5, particle.y + 5);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+}
+
 function render() {
   calculateBeam();
   drawElevatorEnvironment();
@@ -589,6 +772,7 @@ function render() {
   drawSource();
   level.mirrors.forEach(drawMirror);
   drawReceiver();
+  drawGrainParticles();
 }
 
 function resetLevel() {
@@ -601,6 +785,7 @@ function resetLevel() {
     card.classList.toggle("active", index === levelIndex);
   });
   render();
+  resetParticles();
 }
 
 canvas.addEventListener("click", event => {
@@ -620,6 +805,7 @@ canvas.addEventListener("click", event => {
     mirror.rotation = mirror.rotation === 0 ? 1 : 0;
     moves += 1;
     render();
+    resetParticles();
   }
 });
 
@@ -661,3 +847,16 @@ instructionsModal.addEventListener("click", event => {
 });
 
 resetLevel();
+
+function animate(timestamp) {
+  const deltaSeconds = lastFrameTime
+    ? Math.min((timestamp - lastFrameTime) / 1000, 0.034)
+    : 0;
+  lastFrameTime = timestamp;
+
+  updateGrainParticles(deltaSeconds);
+  render();
+  requestAnimationFrame(animate);
+}
+
+requestAnimationFrame(animate);
