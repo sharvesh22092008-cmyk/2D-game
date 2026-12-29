@@ -15,6 +15,11 @@ const instructionsButton = document.getElementById("instructionsButton");
 const instructionsModal = document.getElementById("instructionsModal");
 const closeInstructions = document.getElementById("closeInstructions");
 const levelCards = document.querySelectorAll(".level-card");
+const selectedCollimator = document.getElementById("selectedCollimator");
+const alignLeft = document.getElementById("alignLeft");
+const alignRight = document.getElementById("alignRight");
+const apertureButton = document.getElementById("apertureButton");
+const alignmentStatus = document.getElementById("alignmentStatus");
 
 const LEVELS = [
   {
@@ -23,8 +28,8 @@ const LEVELS = [
     source: { x: 0, y: 2, direction: "right" },
     receiver: { x: 4, y: 4 },
     mirrors: [
-      { x: 2, y: 2, rotation: 1, target: 1 },
-      { x: 2, y: 4, rotation: 1, target: 1 }
+      { x: 2, y: 2, rotation: 1, target: 1, alignment: -1, targetAlignment: 0, aperture: 1, targetAperture: 0 },
+      { x: 2, y: 4, rotation: 1, target: 1, alignment: 1, targetAlignment: 0, aperture: 1, targetAperture: 0 }
     ],
     fixed: [{ x: 4, y: 0, type: "wall" }, { x: 0, y: 4, type: "wall" }]
   },
@@ -34,9 +39,9 @@ const LEVELS = [
     source: { x: 0, y: 5, direction: "right" },
     receiver: { x: 5, y: 0 },
     mirrors: [
-      { x: 2, y: 5, rotation: 1, target: 0 },
-      { x: 2, y: 2, rotation: 1, target: 0 },
-      { x: 5, y: 2, rotation: 1, target: 0 }
+      { x: 2, y: 5, rotation: 0, target: 1, alignment: 1, targetAlignment: 0, aperture: 1, targetAperture: 0 },
+      { x: 2, y: 2, rotation: 0, target: 1, alignment: -1, targetAlignment: 0, aperture: 1, targetAperture: 0 },
+      { x: 5, y: 2, rotation: 1, target: 0, alignment: 1, targetAlignment: 0, aperture: 1, targetAperture: 0 }
     ],
     fixed: [
       { x: 1, y: 1, type: "wall" },
@@ -50,10 +55,10 @@ const LEVELS = [
     source: { x: 0, y: 6, direction: "right" },
     receiver: { x: 6, y: 0 },
     mirrors: [
-      { x: 2, y: 6, rotation: 1, target: 0 },
-      { x: 2, y: 3, rotation: 1, target: 0 },
-      { x: 4, y: 3, rotation: 1, target: 0 },
-      { x: 4, y: 0, rotation: 1, target: 0 }
+      { x: 2, y: 6, rotation: 0, target: 1, alignment: 1, targetAlignment: 0, aperture: 1, targetAperture: 0 },
+      { x: 2, y: 3, rotation: 0, target: 1, alignment: -1, targetAlignment: 0, aperture: 1, targetAperture: 0 },
+      { x: 4, y: 3, rotation: 1, target: 0, alignment: 1, targetAlignment: 0, aperture: 1, targetAperture: 0 },
+      { x: 4, y: 0, rotation: 1, target: 0, alignment: -1, targetAlignment: 0, aperture: 1, targetAperture: 0 }
     ],
     fixed: [
       { x: 1, y: 2, type: "wall" },
@@ -73,6 +78,7 @@ let wallHit = false;
 let chuteHit = false;
 let targetHit = false;
 let lastFrameTime = 0;
+let selectedMirrorIndex = -1;
 
 function cloneLevel(level) {
   return JSON.parse(JSON.stringify(level));
@@ -456,12 +462,18 @@ function calculateBeam() {
   }
 
   beamPoints = points;
-  won = points.some(point => {
+  const receiverReached = points.some(point => {
     const size = getCellSize();
     const gx = Math.round((point.x - size / 2) / size);
     const gy = Math.round((point.y - size / 2) / size);
     return gx === level.receiver.x && gy === level.receiver.y;
   });
+  const collimatorsAligned = level.mirrors.every(mirror =>
+    mirror.rotation === mirror.target &&
+    mirror.alignment === mirror.targetAlignment &&
+    mirror.aperture === mirror.targetAperture
+  );
+  won = receiverReached && collimatorsAligned;
   winBanner.hidden = !won;
   if (won) moveCount.textContent = `${moves} MOVES // OPEN`;
   else moveCount.textContent = `${moves} MOVES`;
@@ -531,6 +543,22 @@ function drawMirror(mirror) {
   ctx.beginPath();
   ctx.arc(0, 0, size * 0.35, 0, Math.PI * 2);
   ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = mirror.aperture === 0 ? "#e8b84d" : "rgba(48, 49, 40, 0.42)";
+  ctx.lineWidth = mirror.aperture === 0 ? 5 : 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, size * (mirror.aperture === 0 ? 0.26 : 0.31), 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = "#303128";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(
+    Math.cos(mirror.alignment * Math.PI / 4) * size * 0.22,
+    Math.sin(mirror.alignment * Math.PI / 4) * size * 0.22
+  );
   ctx.stroke();
 
   ctx.strokeStyle = "#292820";
@@ -643,11 +671,13 @@ function resetParticles() {
   if (length <= 0) return;
 
   for (let i = 0; i < 26; i += 1) {
+    const apertureFactor = level.mirrors.every(mirror => mirror.aperture === 0) ? 0.025 : 0.09;
+    const rowOffset = ((i % 5) - 2) * getCellSize() * apertureFactor;
     grainParticles.push({
       progress: (length / 26) * i,
       speed: 72 + (i % 5) * 8,
       size: 2.5 + (i % 4) * 0.7,
-      offset: ((i % 3) - 1) * getCellSize() * 0.045
+      offset: rowOffset
     });
   }
 }
@@ -779,13 +809,31 @@ function resetLevel() {
   level = cloneLevel(LEVELS[levelIndex]);
   moves = 0;
   won = false;
+  selectedMirrorIndex = -1;
   winBanner.hidden = true;
   levelName.textContent = String(levelIndex + 1).padStart(2, "0");
   levelCards.forEach((card, index) => {
     card.classList.toggle("active", index === levelIndex);
   });
+  updateCollimatorControls();
   render();
   resetParticles();
+}
+
+function updateCollimatorControls() {
+  if (selectedMirrorIndex < 0) {
+    selectedCollimator.textContent = "Select a collimator";
+    apertureButton.textContent = "Aperture: —";
+    alignmentStatus.textContent = "Click a circular collimator on the board";
+    return;
+  }
+
+  const mirror = level.mirrors[selectedMirrorIndex];
+  const alignmentName = mirror.alignment === -1 ? "left" : mirror.alignment === 1 ? "right" : "center";
+  selectedCollimator.textContent = `Collimator ${selectedMirrorIndex + 1}`;
+  apertureButton.textContent = `Aperture: ${mirror.aperture === 0 ? "narrow" : "wide"}`;
+  alignmentStatus.textContent =
+    `Alignment ${alignmentName} // target ${mirror.targetAlignment === -1 ? "left" : mirror.targetAlignment === 1 ? "right" : "center"}`;
 }
 
 canvas.addEventListener("click", event => {
@@ -802,11 +850,43 @@ canvas.addEventListener("click", event => {
   const mirror = level.mirrors.find(item => item.x === gridX && item.y === gridY);
 
   if (mirror) {
+    selectedMirrorIndex = level.mirrors.indexOf(mirror);
     mirror.rotation = mirror.rotation === 0 ? 1 : 0;
     moves += 1;
+    updateCollimatorControls();
     render();
     resetParticles();
   }
+});
+
+alignLeft.addEventListener("click", () => {
+  if (selectedMirrorIndex < 0) return;
+  const mirror = level.mirrors[selectedMirrorIndex];
+  mirror.alignment = Math.max(-1, mirror.alignment - 1);
+  moves += 1;
+  updateCollimatorControls();
+  render();
+  resetParticles();
+});
+
+alignRight.addEventListener("click", () => {
+  if (selectedMirrorIndex < 0) return;
+  const mirror = level.mirrors[selectedMirrorIndex];
+  mirror.alignment = Math.min(1, mirror.alignment + 1);
+  moves += 1;
+  updateCollimatorControls();
+  render();
+  resetParticles();
+});
+
+apertureButton.addEventListener("click", () => {
+  if (selectedMirrorIndex < 0) return;
+  const mirror = level.mirrors[selectedMirrorIndex];
+  mirror.aperture = mirror.aperture === 0 ? 1 : 0;
+  moves += 1;
+  updateCollimatorControls();
+  render();
+  resetParticles();
 });
 
 resetButton.addEventListener("click", resetLevel);

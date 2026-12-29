@@ -285,6 +285,42 @@ button:active {
   background: transparent;
 }
 
+.collimator-controls {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 12px;
+  border: 1px solid rgba(27, 26, 22, 0.55);
+  background: rgba(238, 232, 215, 0.38);
+}
+
+.collimator-controls strong {
+  min-height: 18px;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.control-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.collimator-controls button {
+  padding: 8px;
+  font-size: 10px;
+}
+
+.alignment-status {
+  margin: 2px 0 0;
+  min-height: 32px;
+  font-family: "Courier New", monospace;
+  font-size: 10px;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
 .instructions-modal {
   position: fixed;
   z-index: 20;

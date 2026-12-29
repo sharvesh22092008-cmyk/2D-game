@@ -62,6 +62,17 @@
           <div><span class="legend-icon receiver"></span><span>Receiver</span></div>
         </div>
 
+        <div id="collimatorControls" class="collimator-controls">
+          <p class="panel-label">COLLIMATION CONTROL</p>
+          <strong id="selectedCollimator">Select a collimator</strong>
+          <div class="control-row">
+            <button id="alignLeft" type="button" aria-label="Align collimator left">Left</button>
+            <button id="alignRight" type="button" aria-label="Align collimator right">Right</button>
+          </div>
+          <button id="apertureButton" type="button">Aperture: wide</button>
+          <p id="alignmentStatus" class="alignment-status">No element selected</p>
+        </div>
+
         <button id="resetButton" type="button">Reset calibration</button>
         <button id="menuButton" class="menu-button" type="button">Main menu</button>
       </aside>
