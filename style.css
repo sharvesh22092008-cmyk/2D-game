@@ -321,6 +321,17 @@ button:active {
   text-transform: uppercase;
 }
 
+.parallel-ray-status {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(27, 26, 22, 0.35);
+  font-family: "Courier New", monospace;
+  font-size: 9px;
+  text-transform: uppercase;
+}
+
 .instructions-modal {
   position: fixed;
   z-index: 20;

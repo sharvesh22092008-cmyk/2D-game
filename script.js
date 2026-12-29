@@ -20,11 +20,14 @@ const alignLeft = document.getElementById("alignLeft");
 const alignRight = document.getElementById("alignRight");
 const apertureButton = document.getElementById("apertureButton");
 const alignmentStatus = document.getElementById("alignmentStatus");
+const parallelRayStatus = document.getElementById("parallelRayStatus");
 
 const LEVELS = [
   {
     name: "Calibration 01",
     grid: 5,
+    parallelRayCount: 3,
+    targetAperture: { x: 4, y: 4 },
     source: { x: 0, y: 2, direction: "right" },
     receiver: { x: 4, y: 4 },
     mirrors: [
@@ -36,6 +39,8 @@ const LEVELS = [
   {
     name: "Calibration 02",
     grid: 6,
+    parallelRayCount: 3,
+    targetAperture: { x: 5, y: 0 },
     source: { x: 0, y: 5, direction: "right" },
     receiver: { x: 5, y: 0 },
     mirrors: [
@@ -52,6 +57,8 @@ const LEVELS = [
   {
     name: "Calibration 03",
     grid: 7,
+    parallelRayCount: 4,
+    targetAperture: { x: 6, y: 0 },
     source: { x: 0, y: 6, direction: "right" },
     receiver: { x: 6, y: 0 },
     mirrors: [
@@ -79,6 +86,9 @@ let chuteHit = false;
 let targetHit = false;
 let lastFrameTime = 0;
 let selectedMirrorIndex = -1;
+let parallelRayPaths = [];
+let parallelRayAlignment = 0;
+let targetApertureReached = 0;
 
 function cloneLevel(level) {
   return JSON.parse(JSON.stringify(level));
@@ -473,7 +483,10 @@ function calculateBeam() {
     mirror.alignment === mirror.targetAlignment &&
     mirror.aperture === mirror.targetAperture
   );
-  won = receiverReached && collimatorsAligned;
+  generateParallelRayPaths();
+  const raysAligned = parallelRayAlignment === (level.parallelRayCount || 3);
+  const aperturesAligned = targetApertureReached === (level.parallelRayCount || 3);
+  won = receiverReached && collimatorsAligned && raysAligned && aperturesAligned;
   winBanner.hidden = !won;
   if (won) moveCount.textContent = `${moves} MOVES // OPEN`;
   else moveCount.textContent = `${moves} MOVES`;
@@ -619,6 +632,46 @@ function drawBeam() {
   ctx.restore();
 }
 
+function drawParallelRays() {
+  if (parallelRayPaths.length === 0) return;
+
+  ctx.save();
+  ctx.lineCap = "square";
+  ctx.lineJoin = "round";
+
+  parallelRayPaths.forEach((rayPath, index) => {
+    ctx.strokeStyle = index === Math.floor(parallelRayPaths.length / 2)
+      ? (won ? "#fff1a0" : "#e8bd55")
+      : "rgba(218, 169, 70, 0.68)";
+    ctx.lineWidth = won ? 3 : 2;
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath();
+    ctx.moveTo(rayPath[0].x, rayPath[0].y);
+    for (let i = 1; i < rayPath.length; i += 1) {
+      ctx.lineTo(rayPath[i].x, rayPath[i].y);
+    }
+    ctx.stroke();
+  });
+
+  ctx.setLineDash([]);
+  const aperture = level.targetAperture || level.receiver;
+  const center = getCellCenter(aperture.x, aperture.y);
+  const radius = getCellSize() * (targetApertureReached === parallelRayPaths.length ? 0.56 : 0.42);
+
+  ctx.strokeStyle = targetApertureReached === parallelRayPaths.length ? "#fff0a1" : "#9e4a2f";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(center.x, center.y, radius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = "#303128";
+  ctx.font = "700 12px Courier New";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("APERTURE", center.x, center.y - radius - 12);
+  ctx.restore();
+}
+
 function getBeamLength() {
   let length = 0;
   for (let i = 1; i < beamPoints.length; i += 1) {
@@ -660,6 +713,90 @@ function pointInRect(point, rect, padding = 0) {
     point.y <= rect.y + rect.height + padding;
 }
 
+function generateParallelRayPaths() {
+  const count = level.parallelRayCount || 3;
+  const spacing = getCellSize() * 0.11;
+  parallelRayPaths = [];
+
+  for (let rayIndex = 0; rayIndex < count; rayIndex += 1) {
+    const offset = (rayIndex - (count - 1) / 2) * spacing;
+    const rayPath = [];
+
+    for (let i = 0; i < beamPoints.length; i += 1) {
+      let normalX = 0;
+      let normalY = 0;
+
+      if (i > 0 && i < beamPoints.length) {
+        const previous = beamPoints[i - 1];
+        const current = beamPoints[i];
+        const dx = current.x - previous.x;
+        const dy = current.y - previous.y;
+        const length = Math.hypot(dx, dy) || 1;
+        normalX = -dy / length;
+        normalY = dx / length;
+      } else if (beamPoints.length > 1) {
+        const dx = beamPoints[1].x - beamPoints[0].x;
+        const dy = beamPoints[1].y - beamPoints[0].y;
+        const length = Math.hypot(dx, dy) || 1;
+        normalX = -dy / length;
+        normalY = dx / length;
+      }
+
+      rayPath.push({
+        x: beamPoints[i].x + normalX * offset,
+        y: beamPoints[i].y + normalY * offset
+      });
+    }
+
+    parallelRayPaths.push(rayPath);
+  }
+
+  calculateParallelRayAlignment();
+}
+
+function getLastDirection(rayPath) {
+  for (let i = rayPath.length - 1; i > 0; i -= 1) {
+    const dx = rayPath[i].x - rayPath[i - 1].x;
+    const dy = rayPath[i].y - rayPath[i - 1].y;
+    const length = Math.hypot(dx, dy);
+    if (length > 1) return { x: dx / length, y: dy / length };
+  }
+  return { x: 0, y: 0 };
+}
+
+function calculateParallelRayAlignment() {
+  const count = level.parallelRayCount || 3;
+  const aperture = level.targetAperture || level.receiver;
+  const apertureCenter = getCellCenter(aperture.x, aperture.y);
+  const tolerance = getCellSize() * 0.72;
+  const referenceDirection = parallelRayPaths.length
+    ? getLastDirection(parallelRayPaths[0])
+    : { x: 0, y: 0 };
+
+  let aligned = 0;
+  targetApertureReached = 0;
+
+  parallelRayPaths.forEach(rayPath => {
+    if (rayPath.length < 2) return;
+    const direction = getLastDirection(rayPath);
+    const dot = referenceDirection.x * direction.x + referenceDirection.y * direction.y;
+    const angleAligned = dot >= 0.94;
+    const endpoint = rayPath[rayPath.length - 1];
+    const endpointReached = Math.hypot(
+      endpoint.x - apertureCenter.x,
+      endpoint.y - apertureCenter.y
+    ) <= tolerance;
+
+    if (angleAligned) aligned += 1;
+    if (endpointReached) targetApertureReached += 1;
+  });
+
+  parallelRayAlignment = aligned;
+  if (parallelRayStatus) {
+    parallelRayStatus.textContent = `${aligned} / ${count} ALIGNED // ${targetApertureReached} TARGET`;
+  }
+}
+
 function resetParticles() {
   grainParticles = [];
   mirrorPulse = new Map();
@@ -670,14 +807,15 @@ function resetParticles() {
   const length = getBeamLength();
   if (length <= 0) return;
 
+  const laneCount = level.parallelRayCount || 3;
   for (let i = 0; i < 26; i += 1) {
-    const apertureFactor = level.mirrors.every(mirror => mirror.aperture === 0) ? 0.025 : 0.09;
-    const rowOffset = ((i % 5) - 2) * getCellSize() * apertureFactor;
+    const laneIndex = i % laneCount;
+    const laneOffset = (laneIndex - (laneCount - 1) / 2) * getCellSize() * 0.11;
     grainParticles.push({
       progress: (length / 26) * i,
       speed: 72 + (i % 5) * 8,
       size: 2.5 + (i % 4) * 0.7,
-      offset: rowOffset
+      offset: laneOffset
     });
   }
 }
@@ -799,6 +937,7 @@ function render() {
   drawGrid();
   drawWalls();
   drawBeam();
+  drawParallelRays();
   drawSource();
   level.mirrors.forEach(drawMirror);
   drawReceiver();
