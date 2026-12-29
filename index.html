@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>G1640: Granary Collimator</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">ARCHIVE // G1640</p>
+        <h1>Granary Collimator</h1>
+      </div>
+      <div class="status" aria-live="polite">
+        <span id="levelName">Calibration 01</span>
+        <strong id="moveCount">0 MOVES</strong>
+      </div>
+    </header>
+
+    <section class="game-layout">
+      <aside class="side-panel">
+        <p class="panel-label">FIELD MANUAL</p>
+        <h2>Route the light</h2>
+        <p>Rotate the collimators to guide the amber beam into the grain receiver.</p>
+
+        <div class="legend">
+          <div><span class="legend-icon source"></span><span>Light source</span></div>
+          <div><span class="legend-icon mirror"></span><span>Collimator</span></div>
+          <div><span class="legend-icon receiver"></span><span>Receiver</span></div>
+        </div>
+
+        <button id="resetButton" type="button">Reset calibration</button>
+      </aside>
+
+      <div class="canvas-wrap">
+        <canvas id="gameCanvas" width="720" height="720" aria-label="Granary Collimator puzzle board"></canvas>
+        <div id="winBanner" class="win-banner" hidden>
+          <p>CALIBRATION COMPLETE</p>
+          <strong>Receiver illuminated</strong>
+          <button id="nextButton" type="button">Next calibration</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
