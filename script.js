@@ -255,6 +255,149 @@ function drawElevatorEnvironment() {
   ctx.restore();
 }
 
+function drawSiloChutes() {
+  ctx.save();
+
+  // Elevated distribution manifold feeding the connected silos.
+  ctx.fillStyle = "#525649";
+  ctx.strokeStyle = "#252720";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(380, 112);
+  ctx.lineTo(650, 112);
+  ctx.lineTo(650, 148);
+  ctx.lineTo(380, 148);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#d7b66a";
+  ctx.fillRect(392, 120, 246, 7);
+
+  const chutes = [
+    [[447, 148], [447, 202], [447, 470]],
+    [[535, 148], [535, 232], [535, 470]],
+    [[626, 148], [626, 182], [626, 470]]
+  ];
+
+  ctx.strokeStyle = "#252720";
+  ctx.lineCap = "square";
+  ctx.lineJoin = "round";
+  chutes.forEach((path, index) => {
+    ctx.lineWidth = 20;
+    ctx.beginPath();
+    ctx.moveTo(path[0][0], path[0][1]);
+    ctx.lineTo(path[1][0], path[1][1]);
+    ctx.lineTo(path[2][0], path[2][1]);
+    ctx.stroke();
+
+    ctx.strokeStyle = index === 1 ? "#d0ae63" : "#aaa98d";
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(path[0][0], path[0][1]);
+    ctx.lineTo(path[1][0], path[1][1]);
+    ctx.lineTo(path[2][0], path[2][1]);
+    ctx.stroke();
+    ctx.strokeStyle = "#252720";
+  });
+
+  // Angled transfer chutes create several visible route choices.
+  ctx.lineWidth = 18;
+  ctx.strokeStyle = "#252720";
+  ctx.beginPath();
+  ctx.moveTo(447, 390);
+  ctx.lineTo(354, 390);
+  ctx.lineTo(354, 510);
+  ctx.moveTo(535, 420);
+  ctx.lineTo(602, 420);
+  ctx.lineTo(602, 510);
+  ctx.moveTo(626, 350);
+  ctx.lineTo(680, 350);
+  ctx.lineTo(680, 510);
+  ctx.stroke();
+
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = "#bbb18f";
+  ctx.beginPath();
+  ctx.moveTo(447, 390);
+  ctx.lineTo(354, 390);
+  ctx.lineTo(354, 510);
+  ctx.moveTo(535, 420);
+  ctx.lineTo(602, 420);
+  ctx.lineTo(602, 510);
+  ctx.moveTo(626, 350);
+  ctx.lineTo(680, 350);
+  ctx.lineTo(680, 510);
+  ctx.stroke();
+
+  // Junction gates and chute couplings.
+  [[447, 390], [535, 420], [626, 350], [354, 510], [602, 510], [680, 510]].forEach(([x, y]) => {
+    ctx.fillStyle = "#303128";
+    ctx.strokeStyle = "#d3bd79";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#d3bd79";
+    ctx.fillRect(x - 3, y - 8, 6, 16);
+  });
+
+  // Narrow walkway separates the chutes and keeps the route legible.
+  ctx.fillStyle = "#777862";
+  ctx.strokeStyle = "#303128";
+  ctx.lineWidth = 4;
+  ctx.fillRect(316, 480, 332, 44);
+  ctx.strokeRect(316, 480, 332, 44);
+
+  ctx.strokeStyle = "rgba(238, 232, 215, 0.62)";
+  ctx.lineWidth = 3;
+  ctx.setLineDash([10, 8]);
+  ctx.beginPath();
+  ctx.moveTo(324, 502);
+  ctx.lineTo(640, 502);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = "#303128";
+  for (let x = 330; x < 648; x += 24) {
+    ctx.fillRect(x, 488, 4, 28);
+  }
+
+  // Ground target bins and intake arrows.
+  const targets = [
+    { x: 262, y: 578, label: "A" },
+    { x: 354, y: 578, label: "B" },
+    { x: 446, y: 578, label: "C" },
+    { x: 538, y: 578, label: "D" }
+  ];
+
+  targets.forEach((target, index) => {
+    ctx.fillStyle = index === 2 ? "#c9a84d" : "#8d4e38";
+    ctx.strokeStyle = "#303128";
+    ctx.lineWidth = 5;
+    ctx.fillRect(target.x, target.y, 74, 82);
+    ctx.strokeRect(target.x, target.y, 74, 82);
+
+    ctx.fillStyle = "#303128";
+    ctx.beginPath();
+    ctx.moveTo(target.x + 37, target.y - 22);
+    ctx.lineTo(target.x + 55, target.y - 22);
+    ctx.lineTo(target.x + 37, target.y - 4);
+    ctx.lineTo(target.x + 19, target.y - 22);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#eee6cb";
+    ctx.font = "700 20px Courier New";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(target.label, target.x + 37, target.y + 42);
+  });
+
+  ctx.restore();
+}
+
 function directionAfterMirror(direction, rotation) {
   const directions = ["up", "right", "down", "left"];
   const index = directions.indexOf(direction);
@@ -439,6 +582,7 @@ function drawBeam() {
 function render() {
   calculateBeam();
   drawElevatorEnvironment();
+  drawSiloChutes();
   drawGrid();
   drawWalls();
   drawBeam();
