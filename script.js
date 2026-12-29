@@ -83,6 +83,178 @@ function getCellCenter(x, y) {
   return { x: x * size + size / 2, y: y * size + size / 2 };
 }
 
+function drawElevatorEnvironment() {
+  ctx.save();
+
+  // Muted dusk sky and distant industrial horizon.
+  const sky = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  sky.addColorStop(0, "#b9c0aa");
+  sky.addColorStop(0.52, "#d2caa9");
+  sky.addColorStop(1, "#8f8669");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = "rgba(60, 66, 55, 0.28)";
+  ctx.beginPath();
+  ctx.moveTo(0, 390);
+  ctx.lineTo(95, 355);
+  ctx.lineTo(175, 370);
+  ctx.lineTo(280, 330);
+  ctx.lineTo(380, 348);
+  ctx.lineTo(500, 305);
+  ctx.lineTo(720, 340);
+  ctx.lineTo(720, 430);
+  ctx.lineTo(0, 430);
+  ctx.closePath();
+  ctx.fill();
+
+  // Terraced grain embankments.
+  ctx.fillStyle = "#78785d";
+  ctx.beginPath();
+  ctx.moveTo(0, 500);
+  ctx.lineTo(720, 500);
+  ctx.lineTo(720, 720);
+  ctx.lineTo(0, 720);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#9b906b";
+  ctx.beginPath();
+  ctx.moveTo(0, 470);
+  ctx.lineTo(150, 470);
+  ctx.lineTo(150, 510);
+  ctx.lineTo(345, 510);
+  ctx.lineTo(345, 552);
+  ctx.lineTo(720, 552);
+  ctx.lineTo(720, 610);
+  ctx.lineTo(0, 610);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = "rgba(43, 45, 36, 0.42)";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(0, 500);
+  ctx.lineTo(150, 500);
+  ctx.lineTo(150, 510);
+  ctx.lineTo(345, 510);
+  ctx.lineTo(345, 552);
+  ctx.lineTo(720, 552);
+  ctx.stroke();
+
+  // Grain storage building and loading platform.
+  ctx.fillStyle = "#8f4f38";
+  ctx.strokeStyle = "#303128";
+  ctx.lineWidth = 5;
+  ctx.fillRect(30, 250, 185, 220);
+  ctx.strokeRect(30, 250, 185, 220);
+
+  ctx.fillStyle = "#4f5143";
+  ctx.beginPath();
+  ctx.moveTo(18, 250);
+  ctx.lineTo(122, 205);
+  ctx.lineTo(226, 250);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#d7bf7f";
+  ctx.fillRect(58, 286, 44, 38);
+  ctx.fillRect(142, 286, 44, 38);
+  ctx.strokeRect(58, 286, 44, 38);
+  ctx.strokeRect(142, 286, 44, 38);
+
+  ctx.fillStyle = "#303128";
+  ctx.fillRect(82, 392, 82, 78);
+  ctx.fillStyle = "#c09a48";
+  ctx.fillRect(92, 402, 62, 68);
+
+  ctx.fillStyle = "#aaa27e";
+  ctx.fillRect(18, 465, 210, 18);
+  ctx.strokeRect(18, 465, 210, 18);
+
+  // Three metal silos.
+  const silos = [
+    { x: 405, y: 172, w: 84, h: 298 },
+    { x: 498, y: 205, w: 74, h: 265 },
+    { x: 580, y: 130, w: 92, h: 340 }
+  ];
+
+  silos.forEach((silo, index) => {
+    ctx.fillStyle = index === 1 ? "#9e9b82" : "#aaa993";
+    ctx.strokeStyle = "#34362d";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(silo.x, silo.y + silo.w / 2);
+    ctx.quadraticCurveTo(silo.x + silo.w / 2, silo.y - 40, silo.x + silo.w, silo.y + silo.w / 2);
+    ctx.lineTo(silo.x + silo.w, silo.y + silo.h);
+    ctx.lineTo(silo.x, silo.y + silo.h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(52, 54, 45, 0.42)";
+    ctx.lineWidth = 2;
+    for (let yy = silo.y + silo.w + 18; yy < silo.y + silo.h; yy += 30) {
+      ctx.beginPath();
+      ctx.moveTo(silo.x, yy);
+      ctx.lineTo(silo.x + silo.w, yy);
+      ctx.stroke();
+    }
+  });
+
+  // Conveyor housing and support framework.
+  ctx.fillStyle = "#55584a";
+  ctx.strokeStyle = "#303128";
+  ctx.lineWidth = 4;
+  ctx.fillRect(252, 300, 158, 28);
+  ctx.strokeRect(252, 300, 158, 28);
+  ctx.fillStyle = "#d0b264";
+  ctx.fillRect(264, 308, 134, 6);
+
+  ctx.strokeStyle = "#505247";
+  ctx.lineWidth = 6;
+  for (let x = 270; x <= 390; x += 40) {
+    ctx.beginPath();
+    ctx.moveTo(x, 328);
+    ctx.lineTo(x - 14, 470);
+    ctx.moveTo(x, 328);
+    ctx.lineTo(x + 14, 470);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(250, 470);
+  ctx.lineTo(410, 470);
+  ctx.stroke();
+
+  // Industrial stack and utility details.
+  ctx.fillStyle = "#646758";
+  ctx.strokeStyle = "#303128";
+  ctx.lineWidth = 4;
+  ctx.fillRect(690, 155, 19, 315);
+  ctx.strokeRect(690, 155, 19, 315);
+  ctx.fillStyle = "#303128";
+  ctx.fillRect(684, 145, 31, 18);
+
+  ctx.strokeStyle = "#303128";
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(216, 430);
+  ctx.bezierCurveTo(255, 430, 260, 350, 300, 350);
+  ctx.lineTo(405, 350);
+  ctx.stroke();
+
+  // Atmospheric grain dust, printed as fixed points for consistent rendering.
+  ctx.fillStyle = "rgba(231, 201, 120, 0.42)";
+  [[120, 180], [170, 330], [360, 220], [440, 108], [620, 90], [675, 250], [520, 420]].forEach(([x, y]) => {
+    ctx.beginPath();
+    ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  ctx.restore();
+}
+
 function directionAfterMirror(direction, rotation) {
   const directions = ["up", "right", "down", "left"];
   const index = directions.indexOf(direction);
@@ -142,11 +314,7 @@ function calculateBeam() {
 
 function drawGrid() {
   const size = getCellSize();
-
-  ctx.fillStyle = "#c7bea5";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  ctx.strokeStyle = "rgba(27, 26, 22, 0.22)";
+  ctx.strokeStyle = "rgba(238, 232, 215, 0.38)";
   ctx.lineWidth = 1;
   for (let i = 0; i <= level.grid; i += 1) {
     ctx.beginPath();
@@ -270,6 +438,7 @@ function drawBeam() {
 
 function render() {
   calculateBeam();
+  drawElevatorEnvironment();
   drawGrid();
   drawWalls();
   drawBeam();
