@@ -106,6 +106,25 @@
 
       <div class="canvas-wrap">
         <canvas id="gameCanvas" width="720" height="720" aria-label="Granary Collimator puzzle board"></canvas>
+        <div id="gameHud" class="game-hud" aria-live="polite">
+          <div class="hud-level">
+            <span>LEVEL</span>
+            <strong id="hudLevel">01</strong>
+          </div>
+          <div class="hud-progress">
+            <span>PROGRESS</span>
+            <strong id="hudProgress">0 / 3 OBJECTIVES</strong>
+            <div class="hud-progress-track"><i id="hudProgressBar"></i></div>
+          </div>
+          <div class="hud-phase">
+            <span>PHASE</span>
+            <strong id="hudPhase">TUTORIAL</strong>
+          </div>
+          <div class="hud-objective">
+            <span>OBJECTIVE</span>
+            <strong id="hudObjective">Align the collimators</strong>
+          </div>
+        </div>
         <div id="tutorialCard" class="tutorial-card" hidden>
           <p>TUTORIAL // LEVEL 01</p>
           <strong>Guide all three rays</strong>

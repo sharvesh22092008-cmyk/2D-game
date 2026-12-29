@@ -500,6 +500,71 @@ kbd {
   cursor: pointer;
 }
 
+.game-hud {
+  position: absolute;
+  z-index: 4;
+  right: 14px;
+  bottom: 14px;
+  left: 14px;
+  display: grid;
+  grid-template-columns: 82px minmax(150px, 1fr) 120px minmax(170px, 1.25fr);
+  min-height: 68px;
+  color: var(--paper-light);
+  background: rgba(27, 26, 22, 0.91);
+  border: 2px solid var(--ink);
+  box-shadow: 5px 5px 0 rgba(158, 74, 47, 0.72);
+  pointer-events: none;
+  font-family: "Courier New", monospace;
+  text-transform: uppercase;
+}
+
+.game-hud > div {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 9px 12px;
+  border-right: 1px solid rgba(238, 232, 215, 0.24);
+}
+
+.game-hud > div:last-child {
+  border-right: 0;
+}
+
+.game-hud span {
+  color: #baaF91;
+  font-size: 8px;
+  letter-spacing: 0.14em;
+}
+
+.game-hud strong {
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-level strong {
+  color: var(--amber);
+  font-size: 24px;
+  line-height: 1;
+}
+
+.hud-progress-track {
+  height: 4px;
+  overflow: hidden;
+  background: rgba(238, 232, 215, 0.18);
+}
+
+.hud-progress-track i {
+  display: block;
+  width: 0%;
+  height: 100%;
+  background: var(--amber);
+  transition: width 180ms ease;
+}
+
 .tutorial-card {
   position: absolute;
   top: 18px;
@@ -604,6 +669,14 @@ kbd {
     width: min(680px, calc(100% - 24px));
   }
 
+  .game-hud {
+    grid-template-columns: 68px 1fr 96px;
+  }
+
+  .hud-objective {
+    display: none;
+  }
+
   .topbar {
     align-items: center;
   }
@@ -654,6 +727,22 @@ kbd {
 
   .menu-title h2 {
     font-size: 88px;
+  }
+
+  .game-hud {
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+    grid-template-columns: 58px 1fr;
+    min-height: 58px;
+  }
+
+  .hud-phase {
+    display: none;
+  }
+
+  .game-hud > div {
+    padding: 7px 8px;
   }
 
   .menu-actions,

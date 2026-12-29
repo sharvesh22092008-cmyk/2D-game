@@ -30,6 +30,11 @@ const tutorialStep = document.getElementById("tutorialStep");
 const tutorialProgress = document.getElementById("tutorialProgress");
 const winTitle = document.getElementById("winTitle");
 const winDetail = document.getElementById("winDetail");
+const hudLevel = document.getElementById("hudLevel");
+const hudProgress = document.getElementById("hudProgress");
+const hudProgressBar = document.getElementById("hudProgressBar");
+const hudPhase = document.getElementById("hudPhase");
+const hudObjective = document.getElementById("hudObjective");
 
 const LEVELS = [
   {
@@ -1507,6 +1512,58 @@ function updateApertureIndicator() {
     ? "APERTURE LOCK: SUCCESS"
     : `APERTURE LOCK: ${apertureParticleHits.size} / ${laneCount} PARTICLES`;
   updateTutorialProgress();
+  updateGameHud();
+}
+
+function updateGameHud() {
+  if (hudLevel) hudLevel.textContent = String(levelIndex + 1).padStart(2, "0");
+
+  const laneCount = level.parallelRayCount || 3;
+  const apertureCount = apertureParticleHits.size;
+  const completedCollimators = level.mirrors.filter(mirror =>
+    mirror.rotation === mirror.target &&
+    mirror.alignment === mirror.targetAlignment &&
+    mirror.aperture === mirror.targetAperture
+  ).length;
+  const totalObjectives = level.mirrors.length + 1;
+  const objectiveProgress = Math.min(
+    totalObjectives,
+    completedCollimators + (apertureCount >= laneCount ? 1 : 0)
+  );
+  const progressPercent = totalObjectives
+    ? (objectiveProgress / totalObjectives) * 100
+    : 0;
+
+  if (hudProgress) {
+    hudProgress.textContent =
+      `${objectiveProgress} / ${totalObjectives} OBJECTIVES`;
+  }
+  if (hudProgressBar) {
+    hudProgressBar.style.width = `${progressPercent}%`;
+  }
+
+  if (level.tutorial) {
+    if (hudPhase) hudPhase.textContent = "TUTORIAL";
+  } else if (level.finale) {
+    if (hudPhase) hudPhase.textContent =
+      `${["RED", "AMBER", "CYAN"][barrierCyclePhase]} // 3 SEC`;
+  } else {
+    if (hudPhase) hudPhase.textContent =
+      `${["RED", "AMBER", "CYAN"][barrierCyclePhase]}`;
+  }
+
+  if (hudObjective) {
+    if (won) {
+      hudObjective.textContent = "Calibration complete";
+    } else if (completedCollimators < level.mirrors.length) {
+      hudObjective.textContent =
+        `${level.mirrors.length - completedCollimators} collimators remain`;
+    } else if (apertureCount < laneCount) {
+      hudObjective.textContent = `Enter ${laneCount - apertureCount} parallel rays`;
+    } else {
+      hudObjective.textContent = "Maintain aperture lock";
+    }
+  }
 }
 
 function updateTutorialProgress() {
@@ -1628,6 +1685,7 @@ function resetLevel() {
   });
   updateCollimatorControls();
   updateTutorialProgress();
+  updateGameHud();
   render();
   resetParticles();
 }
@@ -1900,6 +1958,7 @@ function animate(timestamp) {
   lastFrameTime = timestamp;
 
   updateGrainParticles(deltaSeconds);
+  updateGameHud();
   render();
   requestAnimationFrame(animate);
 }
