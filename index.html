@@ -13,13 +13,44 @@
         <p class="eyebrow">ARCHIVE // G1640</p>
         <h1>Granary Collimator</h1>
       </div>
-      <div class="status" aria-live="polite">
-        <span id="levelName">Calibration 01</span>
-        <strong id="moveCount">0 MOVES</strong>
+      <div class="status-display" aria-live="polite">
+        <span><b>CALIBRATION</b> <strong id="levelName">01</strong></span>
+        <span><b>STATUS</b> <strong id="moveCount">0 MOVES</strong></span>
       </div>
     </header>
 
-    <section class="game-layout">
+    <section id="mainMenu" class="main-menu">
+      <div class="menu-title">
+        <p class="eyebrow">OPTICAL PUZZLE SYSTEM</p>
+        <h2>G1640</h2>
+        <p>Align the granary transmitters and illuminate the sealed receiver.</p>
+        <div class="menu-actions">
+          <button id="startButton" class="primary-button" type="button">Start calibration</button>
+          <button id="instructionsButton" class="secondary-button" type="button">Instructions</button>
+        </div>
+      </div>
+
+      <div class="level-selection" aria-label="Level selection">
+        <p class="panel-label">SELECT CALIBRATION</p>
+        <button class="level-card active" type="button" data-level="0">
+          <span>01</span>
+          <strong>Direct route</strong>
+          <small>2 collimators</small>
+        </button>
+        <button class="level-card" type="button" data-level="1">
+          <span>02</span>
+          <strong>Cross current</strong>
+          <small>3 collimators</small>
+        </button>
+        <button class="level-card" type="button" data-level="2">
+          <span>03</span>
+          <strong>Deep archive</strong>
+          <small>4 collimators</small>
+        </button>
+      </div>
+    </section>
+
+    <section id="gameLayout" class="game-layout" hidden>
       <aside class="side-panel">
         <p class="panel-label">FIELD MANUAL</p>
         <h2>Route the light</h2>
@@ -32,6 +63,7 @@
         </div>
 
         <button id="resetButton" type="button">Reset calibration</button>
+        <button id="menuButton" class="menu-button" type="button">Main menu</button>
       </aside>
 
       <div class="canvas-wrap">
@@ -43,6 +75,20 @@
         </div>
       </div>
     </section>
+
+    <div id="instructionsModal" class="instructions-modal" role="dialog" aria-modal="true" aria-labelledby="instructionsTitle" hidden>
+      <div class="instructions-card">
+        <p class="panel-label">FIELD MANUAL // 1640</p>
+        <h2 id="instructionsTitle">How to calibrate</h2>
+        <ol>
+          <li>Start at the illuminated amber source.</li>
+          <li>Select a circular collimator to rotate it.</li>
+          <li>Guide the beam into the rust-red receiver.</li>
+          <li>Reset the board at any time to restore the calibration.</li>
+        </ol>
+        <button id="closeInstructions" type="button">Close manual</button>
+      </div>
+    </div>
   </main>
 
   <script src="script.js"></script>

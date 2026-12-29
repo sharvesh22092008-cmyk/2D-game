@@ -7,6 +7,14 @@ const moveCount = document.getElementById("moveCount");
 const resetButton = document.getElementById("resetButton");
 const nextButton = document.getElementById("nextButton");
 const winBanner = document.getElementById("winBanner");
+const mainMenu = document.getElementById("mainMenu");
+const gameLayout = document.getElementById("gameLayout");
+const startButton = document.getElementById("startButton");
+const menuButton = document.getElementById("menuButton");
+const instructionsButton = document.getElementById("instructionsButton");
+const instructionsModal = document.getElementById("instructionsModal");
+const closeInstructions = document.getElementById("closeInstructions");
+const levelCards = document.querySelectorAll(".level-card");
 
 const LEVELS = [
   {
@@ -275,7 +283,10 @@ function resetLevel() {
   moves = 0;
   won = false;
   winBanner.hidden = true;
-  levelName.textContent = level.name;
+  levelName.textContent = String(levelIndex + 1).padStart(2, "0");
+  levelCards.forEach((card, index) => {
+    card.classList.toggle("active", index === levelIndex);
+  });
   render();
 }
 
@@ -304,6 +315,36 @@ resetButton.addEventListener("click", resetLevel);
 nextButton.addEventListener("click", () => {
   levelIndex = (levelIndex + 1) % LEVELS.length;
   resetLevel();
+});
+
+startButton.addEventListener("click", () => {
+  mainMenu.hidden = true;
+  gameLayout.hidden = false;
+  resetLevel();
+});
+
+menuButton.addEventListener("click", () => {
+  gameLayout.hidden = true;
+  mainMenu.hidden = false;
+});
+
+levelCards.forEach(card => {
+  card.addEventListener("click", () => {
+    levelIndex = Number(card.dataset.level);
+    resetLevel();
+  });
+});
+
+instructionsButton.addEventListener("click", () => {
+  instructionsModal.hidden = false;
+});
+
+closeInstructions.addEventListener("click", () => {
+  instructionsModal.hidden = true;
+});
+
+instructionsModal.addEventListener("click", event => {
+  if (event.target === instructionsModal) instructionsModal.hidden = true;
 });
 
 resetLevel();

@@ -54,17 +54,136 @@ h1 {
   text-transform: uppercase;
 }
 
-.status {
+.status-display {
   display: grid;
-  gap: 5px;
-  min-width: 180px;
+  grid-template-columns: repeat(2, auto);
+  gap: 18px;
+  min-width: 260px;
   text-align: right;
   font-family: "Courier New", monospace;
   text-transform: uppercase;
 }
 
-.status strong {
+.status-display span {
+  display: grid;
+  gap: 4px;
+  padding-left: 14px;
+  border-left: 1px solid rgba(27, 26, 22, 0.35);
+}
+
+.status-display b {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+}
+
+.status-display strong {
   font-size: 16px;
+}
+
+.main-menu {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: center;
+  min-height: 620px;
+  gap: 40px;
+  padding: 48px 30px 38px;
+  border-bottom: 3px double var(--ink);
+  background:
+    linear-gradient(90deg, transparent 49.8%, rgba(27, 26, 22, 0.12) 50%, transparent 50.2%),
+    repeating-linear-gradient(0deg, transparent 0 39px, rgba(27, 26, 22, 0.055) 40px);
+}
+
+.menu-title h2 {
+  margin: 6px 0 14px;
+  font-size: clamp(90px, 13vw, 180px);
+  line-height: 0.72;
+  letter-spacing: -0.09em;
+  color: var(--rust);
+  text-shadow: 5px 5px 0 var(--ink);
+}
+
+.menu-title > p:not(.eyebrow) {
+  max-width: 470px;
+  margin: 34px 0 24px;
+  font-size: 20px;
+  line-height: 1.45;
+}
+
+.menu-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.primary-button,
+.secondary-button {
+  min-width: 180px;
+  padding: 16px 20px;
+}
+
+.secondary-button {
+  color: var(--ink);
+  background: transparent;
+}
+
+.secondary-button:hover {
+  color: var(--paper-light);
+}
+
+.level-selection {
+  display: grid;
+  gap: 8px;
+  align-self: stretch;
+  align-content: center;
+  padding-left: 28px;
+  border-left: 1px solid var(--ink);
+}
+
+.level-card {
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  grid-template-rows: auto auto;
+  width: 100%;
+  min-height: 92px;
+  padding: 14px;
+  color: var(--ink);
+  text-align: left;
+  background: rgba(238, 232, 215, 0.45);
+  border: 1px solid var(--ink);
+  box-shadow: none;
+}
+
+.level-card:hover,
+.level-card.active {
+  color: var(--paper-light);
+  background: var(--ink);
+  transform: none;
+}
+
+.level-card span {
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 36px;
+  border-right: 1px solid currentColor;
+}
+
+.level-card strong,
+.level-card small {
+  margin-left: 14px;
+}
+
+.level-card strong {
+  align-self: end;
+  font-size: 16px;
+}
+
+.level-card small {
+  align-self: start;
+  margin-top: 4px;
+  font-family: "Courier New", monospace;
+  text-transform: uppercase;
+  opacity: 0.72;
 }
 
 .game-layout {
@@ -73,6 +192,11 @@ h1 {
   justify-content: space-between;
   gap: 28px;
   padding-top: 28px;
+}
+
+.game-layout[hidden],
+.main-menu[hidden] {
+  display: none;
 }
 
 .side-panel {
@@ -154,6 +278,50 @@ button:active {
   transform: translateY(0);
 }
 
+.menu-button {
+  width: 100%;
+  margin-top: 8px;
+  color: var(--ink);
+  background: transparent;
+}
+
+.instructions-modal {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(27, 26, 22, 0.68);
+}
+
+.instructions-modal[hidden] {
+  display: none;
+}
+
+.instructions-card {
+  width: min(480px, 100%);
+  padding: 32px;
+  background: var(--paper-light);
+  border: 3px solid var(--ink);
+  box-shadow: 10px 10px 0 var(--rust);
+}
+
+.instructions-card h2 {
+  margin: 8px 0 18px;
+  font-size: 38px;
+}
+
+.instructions-card ol {
+  padding-left: 22px;
+  line-height: 1.75;
+}
+
+.instructions-card button {
+  width: 100%;
+  margin-top: 12px;
+}
+
 .canvas-wrap {
   position: relative;
   width: 100%;
@@ -213,6 +381,18 @@ button:active {
     align-items: center;
   }
 
+  .main-menu {
+    grid-template-columns: 1fr;
+    min-height: auto;
+  }
+
+  .level-selection {
+    align-self: auto;
+    padding: 22px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--ink);
+  }
+
   .game-layout {
     grid-template-columns: 1fr;
   }
@@ -239,8 +419,20 @@ button:active {
     font-size: 42px;
   }
 
-  .status {
+  .status-display {
+    width: 100%;
+    min-width: 0;
     text-align: left;
+  }
+
+  .menu-title h2 {
+    font-size: 88px;
+  }
+
+  .menu-actions,
+  .primary-button,
+  .secondary-button {
+    width: 100%;
   }
 
   .side-panel {
