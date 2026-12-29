@@ -49,19 +49,24 @@ const LEVELS = [
   {
     name: "Calibration 02",
     grid: 6,
-    parallelRayCount: 3,
+    finale: true,
+    finaleName: "High-pressure granary finale",
+    parallelRayCount: 4,
     targetAperture: { x: 5, y: 0 },
     source: { x: 0, y: 5, direction: "right" },
     receiver: { x: 5, y: 0 },
     mirrors: [
-      { x: 2, y: 5, rotation: 0, target: 1, alignment: 1, targetAlignment: 0, aperture: 1, targetAperture: 0 },
-      { x: 2, y: 2, rotation: 0, target: 1, alignment: -1, targetAlignment: 0, aperture: 1, targetAperture: 0 },
-      { x: 5, y: 2, rotation: 1, target: 0, alignment: 1, targetAlignment: 0, aperture: 1, targetAperture: 0 }
+      { x: 2, y: 5, rotation: 1, target: 0, alignment: 1, targetAlignment: 0, aperture: 1, targetAperture: 0 },
+      { x: 2, y: 3, rotation: 1, target: 0, alignment: -1, targetAlignment: 0, aperture: 1, targetAperture: 0 },
+      { x: 4, y: 3, rotation: 1, target: 0, alignment: 1, targetAlignment: 0, aperture: 1, targetAperture: 0 },
+      { x: 4, y: 1, rotation: 1, target: 0, alignment: -1, targetAlignment: 0, aperture: 1, targetAperture: 0 },
+      { x: 5, y: 1, rotation: 1, target: 0, alignment: 1, targetAlignment: 0, aperture: 1, targetAperture: 0 }
     ],
     fixed: [
       { x: 1, y: 1, type: "wall" },
-      { x: 4, y: 4, type: "wall" },
-      { x: 4, y: 0, type: "wall" }
+      { x: 3, y: 5, type: "wall" },
+      { x: 5, y: 3, type: "wall" },
+      { x: 3, y: 1, type: "wall" }
     ]
   },
   {
@@ -679,6 +684,69 @@ function drawCloggedAugers() {
   updateAugerStatus();
 }
 
+function drawHighPressurePathways() {
+  if (!level.finale) return;
+
+  ctx.save();
+  ctx.lineCap = "square";
+  ctx.lineJoin = "round";
+
+  // Extra branched transfer routes visible only in the high-pressure finale.
+  const branches = [
+    [{ x: 170, y: 150 }, { x: 170, y: 310 }, { x: 300, y: 310 }],
+    [{ x: 300, y: 310 }, { x: 300, y: 520 }],
+    [{ x: 300, y: 520 }, { x: 510, y: 520 }, { x: 510, y: 430 }],
+    [{ x: 510, y: 430 }, { x: 655, y: 430 }],
+    [{ x: 655, y: 430 }, { x: 655, y: 210 }]
+  ];
+
+  branches.forEach((path, index) => {
+    ctx.strokeStyle = "#303128";
+    ctx.lineWidth = 22;
+    ctx.beginPath();
+    ctx.moveTo(path[0].x, path[0].y);
+    for (let i = 1; i < path.length; i += 1) {
+      ctx.lineTo(path[i].x, path[i].y);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = index % 2 === 0 ? "#c9a84d" : "#aaa98d";
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(path[0].x, path[0].y);
+    for (let i = 1; i < path.length; i += 1) {
+      ctx.lineTo(path[i].x, path[i].y);
+    }
+    ctx.stroke();
+  });
+
+  const junctions = [
+    { x: 170, y: 310, label: "A" },
+    { x: 300, y: 310, label: "B" },
+    { x: 300, y: 520, label: "C" },
+    { x: 510, y: 520, label: "D" },
+    { x: 510, y: 430, label: "E" },
+    { x: 655, y: 430, label: "F" }
+  ];
+
+  junctions.forEach(junction => {
+    ctx.fillStyle = "#303128";
+    ctx.strokeStyle = "#e4a83a";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(junction.x, junction.y, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#eee6cb";
+    ctx.font = "700 12px Courier New";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(junction.label, junction.x, junction.y);
+  });
+
+  ctx.restore();
+}
+
 function directionAfterMirror(direction, rotation) {
   const directions = ["up", "right", "down", "left"];
   const index = directions.indexOf(direction);
@@ -751,7 +819,9 @@ function calculateBeam() {
   if (won && winTitle) {
     winTitle.textContent = level.tutorial
       ? "Tutorial room completed"
-      : "Receiver illuminated";
+      : level.finale
+        ? "Granary finale complete"
+        : "Receiver illuminated";
   }
   if (won) {
     moveCount.textContent = level.tutorial
@@ -1451,6 +1521,7 @@ function render() {
   drawElevatorEnvironment();
   if (!level.tutorial) {
     drawSiloChutes();
+    drawHighPressurePathways();
     drawSiloBarriers();
     drawAugerPaths();
     drawCloggedAugers();
