@@ -538,6 +538,20 @@ kbd {
   display: none;
 }
 
+.tutorial-progress {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(238, 232, 215, 0.42);
+  color: var(--amber);
+}
+
+.tutorial-progress strong,
+.tutorial-progress span {
+  display: block;
+}
+
 .win-banner {
   position: absolute;
   inset: 50% auto auto 50%;

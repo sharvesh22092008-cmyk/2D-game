@@ -26,6 +26,9 @@ const redBarrierStatus = document.getElementById("redBarrierStatus");
 const amberBarrierStatus = document.getElementById("amberBarrierStatus");
 const cyanBarrierStatus = document.getElementById("cyanBarrierStatus");
 const tutorialCard = document.getElementById("tutorialCard");
+const tutorialStep = document.getElementById("tutorialStep");
+const tutorialProgress = document.getElementById("tutorialProgress");
+const winTitle = document.getElementById("winTitle");
 
 const LEVELS = [
   {
@@ -745,7 +748,16 @@ function calculateBeam() {
   const particlesLocked = apertureParticleHits.size >= (level.parallelRayCount || 3);
   won = receiverReached && collimatorsAligned && raysAligned && aperturesAligned && particlesLocked;
   winBanner.hidden = !won;
-  if (won) moveCount.textContent = `${moves} MOVES // OPEN`;
+  if (won && winTitle) {
+    winTitle.textContent = level.tutorial
+      ? "Tutorial room completed"
+      : "Receiver illuminated";
+  }
+  if (won) {
+    moveCount.textContent = level.tutorial
+      ? `${moves} MOVES // TUTORIAL COMPLETE`
+      : `${moves} MOVES // OPEN`;
+  }
   else moveCount.textContent = `${moves} MOVES`;
 }
 
@@ -1321,6 +1333,7 @@ function updateGrainParticles(deltaSeconds) {
     });
 
     CLOGGED_AUGERS.forEach(auger => {
+      if (level.tutorial) return;
       const movingPosition = getMovingAugerPosition(auger, now);
       auger.x = movingPosition.x;
       auger.y = movingPosition.y;
@@ -1356,6 +1369,38 @@ function updateApertureIndicator() {
   apertureIndicator.querySelector("strong").textContent = locked
     ? "APERTURE LOCK: SUCCESS"
     : `APERTURE LOCK: ${apertureParticleHits.size} / ${laneCount} PARTICLES`;
+  updateTutorialProgress();
+}
+
+function updateTutorialProgress() {
+  if (!level.tutorial || !tutorialStep || !tutorialProgress) return;
+
+  const firstAligned = level.mirrors[0].alignment === level.mirrors[0].targetAlignment &&
+    level.mirrors[0].rotation === level.mirrors[0].target;
+  const secondAligned = level.mirrors[1].alignment === level.mirrors[1].targetAlignment &&
+    level.mirrors[1].rotation === level.mirrors[1].target;
+  const aperturesNarrow = level.mirrors.every(mirror =>
+    mirror.aperture === mirror.targetAperture
+  );
+
+  let completed = 0;
+  if (firstAligned) completed += 1;
+  if (secondAligned) completed += 1;
+  if (aperturesNarrow) completed += 1;
+
+  tutorialProgress.textContent = `${completed} / 3 OBJECTIVES`;
+  if (!firstAligned) {
+    tutorialStep.textContent = "STEP 1 // ALIGN COLLIMATOR 1";
+  } else if (!secondAligned) {
+    tutorialStep.textContent = "STEP 2 // ALIGN COLLIMATOR 2";
+  } else if (!aperturesNarrow) {
+    tutorialStep.textContent = "STEP 3 // NARROW BOTH APERTURES";
+  } else if (apertureParticleHits.size < (level.parallelRayCount || 3)) {
+    tutorialStep.textContent =
+      `STEP 4 // GUIDE RAYS // ${apertureParticleHits.size}/${level.parallelRayCount || 3}`;
+  } else {
+    tutorialStep.textContent = "COMPLETE // TARGET LOCKED";
+  }
 }
 
 function drawGrainParticles() {
@@ -1429,12 +1474,14 @@ function resetLevel() {
   hoveredMirrorIndex = -1;
   barrierCycleStart = performance.now();
   winBanner.hidden = true;
+  if (winTitle) winTitle.textContent = "Receiver illuminated";
   if (tutorialCard) tutorialCard.hidden = !level.tutorial;
   levelName.textContent = String(levelIndex + 1).padStart(2, "0");
   levelCards.forEach((card, index) => {
     card.classList.toggle("active", index === levelIndex);
   });
   updateCollimatorControls();
+  updateTutorialProgress();
   render();
   resetParticles();
 }
