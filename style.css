@@ -398,6 +398,39 @@ button:active {
   text-transform: uppercase;
 }
 
+.keyboard-guide {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(27, 26, 22, 0.35);
+  font-family: "Courier New", monospace;
+  font-size: 9px;
+  text-transform: uppercase;
+}
+
+.keyboard-guide .panel-label {
+  grid-column: 1 / -1;
+  margin-bottom: 2px;
+}
+
+.keyboard-guide span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+kbd {
+  min-width: 20px;
+  padding: 3px 5px;
+  border: 1px solid var(--ink);
+  border-bottom-width: 2px;
+  background: var(--paper-light);
+  text-align: center;
+  font: 700 9px "Courier New", monospace;
+  box-shadow: 1px 1px 0 rgba(27, 26, 22, 0.25);
+}
+
 .barrier-key {
   width: 18px;
   height: 7px;

@@ -1405,6 +1405,84 @@ apertureButton.addEventListener("click", () => {
   resetParticles();
 });
 
+function alignSelectedMirror(direction) {
+  if (selectedMirrorIndex < 0 || won) return;
+  const mirror = level.mirrors[selectedMirrorIndex];
+  mirror.alignment = Math.max(-1, Math.min(1, mirror.alignment + direction));
+  moves += 1;
+  updateCollimatorControls();
+  render();
+  resetParticles();
+}
+
+function rotateSelectedMirror() {
+  if (selectedMirrorIndex < 0 || won) return;
+  const mirror = level.mirrors[selectedMirrorIndex];
+  mirror.rotation = mirror.rotation === 0 ? 1 : 0;
+  moves += 1;
+  updateCollimatorControls();
+  render();
+  resetParticles();
+}
+
+function toggleSelectedAperture() {
+  if (selectedMirrorIndex < 0 || won) return;
+  const mirror = level.mirrors[selectedMirrorIndex];
+  mirror.aperture = mirror.aperture === 0 ? 1 : 0;
+  moves += 1;
+  updateCollimatorControls();
+  render();
+  resetParticles();
+}
+
+function selectCollimator(direction) {
+  if (won || level.mirrors.length === 0) return;
+  if (selectedMirrorIndex < 0) {
+    selectedMirrorIndex = direction > 0 ? 0 : level.mirrors.length - 1;
+  } else {
+    selectedMirrorIndex =
+      (selectedMirrorIndex + direction + level.mirrors.length) % level.mirrors.length;
+  }
+  updateCollimatorControls();
+  render();
+}
+
+document.addEventListener("keydown", event => {
+  if (gameLayout.hidden || instructionsModal.hidden === false) return;
+
+  const gameplayKeys = [
+    "ArrowLeft",
+    "ArrowRight",
+    "ArrowUp",
+    "ArrowDown",
+    "q",
+    "Q",
+    "e",
+    "E",
+    "a",
+    "A",
+    "d",
+    "D",
+    "r",
+    "R"
+  ];
+
+  if (!gameplayKeys.includes(event.key)) return;
+  event.preventDefault();
+
+  if (event.key === "ArrowLeft") alignSelectedMirror(-1);
+  if (event.key === "ArrowRight") alignSelectedMirror(1);
+  if (event.key === "ArrowUp") selectCollimator(-1);
+  if (event.key === "ArrowDown") selectCollimator(1);
+  if (event.key.toLowerCase() === "q" || event.key.toLowerCase() === "e") {
+    rotateSelectedMirror();
+  }
+  if (event.key.toLowerCase() === "a" || event.key.toLowerCase() === "d") {
+    toggleSelectedAperture();
+  }
+  if (event.key.toLowerCase() === "r") resetLevel();
+});
+
 resetButton.addEventListener("click", resetLevel);
 
 nextButton.addEventListener("click", () => {
