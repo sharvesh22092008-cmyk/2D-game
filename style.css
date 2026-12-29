@@ -366,6 +366,37 @@ button:active {
   box-shadow: 0 0 12px 4px var(--amber);
 }
 
+.barrier-status {
+  display: grid;
+  gap: 5px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(27, 26, 22, 0.35);
+  font-family: "Courier New", monospace;
+  font-size: 9px;
+  text-transform: uppercase;
+}
+
+.barrier-status > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.barrier-key {
+  width: 18px;
+  height: 7px;
+  border: 1px solid var(--ink);
+  background: #b94b45;
+}
+
+.barrier-key.amber {
+  background: #dba840;
+}
+
+.barrier-key.cyan {
+  background: #58bac1;
+}
+
 .instructions-modal {
   position: fixed;
   z-index: 20;

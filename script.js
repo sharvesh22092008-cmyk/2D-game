@@ -22,6 +22,9 @@ const apertureButton = document.getElementById("apertureButton");
 const alignmentStatus = document.getElementById("alignmentStatus");
 const parallelRayStatus = document.getElementById("parallelRayStatus");
 const apertureIndicator = document.getElementById("apertureIndicator");
+const redBarrierStatus = document.getElementById("redBarrierStatus");
+const amberBarrierStatus = document.getElementById("amberBarrierStatus");
+const cyanBarrierStatus = document.getElementById("cyanBarrierStatus");
 
 const LEVELS = [
   {
@@ -91,6 +94,15 @@ let parallelRayPaths = [];
 let parallelRayAlignment = 0;
 let targetApertureReached = 0;
 let apertureParticleHits = new Set();
+let barrierContacts = new Set();
+let barrierPulse = new Map();
+
+const SILO_BARRIERS = [
+  { id: "red-1", x: 438, y: 258, width: 18, height: 70, color: "red", active: true },
+  { id: "amber-1", x: 525, y: 314, width: 20, height: 64, color: "amber", active: true },
+  { id: "cyan-1", x: 616, y: 282, width: 20, height: 58, color: "cyan", active: true },
+  { id: "cyan-2", x: 344, y: 488, width: 20, height: 28, color: "cyan", active: true }
+];
 
 function cloneLevel(level) {
   return JSON.parse(JSON.stringify(level));
@@ -419,6 +431,87 @@ function drawSiloChutes() {
     ctx.fillText(target.label, target.x + 37, target.y + 42);
   });
 
+  ctx.restore();
+}
+
+const BARRIER_COLORS = {
+  red: { active: "#c94f43", inactive: "#6d3a34" },
+  amber: { active: "#dda83a", inactive: "#75643d" },
+  cyan: { active: "#51b8c5", inactive: "#3f6670" }
+};
+
+function updateBarrierStates() {
+  const collimatorsAligned = level.mirrors.every(mirror =>
+    mirror.rotation === mirror.target &&
+    mirror.alignment === mirror.targetAlignment &&
+    mirror.aperture === mirror.targetAperture
+  );
+
+  SILO_BARRIERS.forEach(barrier => {
+    if (barrier.color === "red") barrier.active = true;
+    if (barrier.color === "amber") {
+      barrier.active = level.mirrors.some(mirror => mirror.aperture === 1);
+    }
+    if (barrier.color === "cyan") {
+      barrier.active = !collimatorsAligned;
+    }
+  });
+
+  const red = SILO_BARRIERS.filter(item => item.color === "red");
+  const amber = SILO_BARRIERS.filter(item => item.color === "amber");
+  const cyan = SILO_BARRIERS.filter(item => item.color === "cyan");
+
+  if (redBarrierStatus) {
+    redBarrierStatus.textContent = `RED: ${red.some(item => item.active) ? "ACTIVE" : "OPEN"}${barrierContacts.has("red") ? " // HIT" : ""}`;
+  }
+  if (amberBarrierStatus) {
+    amberBarrierStatus.textContent = `AMBER: ${amber.some(item => item.active) ? "ACTIVE" : "OPEN"}${barrierContacts.has("amber") ? " // HIT" : ""}`;
+  }
+  if (cyanBarrierStatus) {
+    cyanBarrierStatus.textContent = `CYAN: ${cyan.some(item => item.active) ? "ACTIVE" : "OPEN"}${barrierContacts.has("cyan") ? " // HIT" : ""}`;
+  }
+}
+
+function drawSiloBarriers() {
+  updateBarrierStates();
+  const now = performance.now();
+
+  ctx.save();
+  SILO_BARRIERS.forEach(barrier => {
+    const palette = BARRIER_COLORS[barrier.color];
+    const pulsing = (now - (barrierPulse.get(barrier.id) || 0)) < 220;
+    ctx.fillStyle = barrier.active ? palette.active : palette.inactive;
+    ctx.strokeStyle = pulsing ? "#fff3bb" : "#303128";
+    ctx.lineWidth = pulsing ? 5 : 3;
+
+    ctx.shadowColor = barrier.active ? palette.active : "transparent";
+    ctx.shadowBlur = barrier.active ? 9 : 0;
+    ctx.fillRect(barrier.x, barrier.y, barrier.width, barrier.height);
+    ctx.strokeRect(barrier.x, barrier.y, barrier.width, barrier.height);
+
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(255, 244, 199, 0.72)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (barrier.width < barrier.height) {
+      ctx.moveTo(barrier.x + barrier.width / 2, barrier.y + 8);
+      ctx.lineTo(barrier.x + barrier.width / 2, barrier.y + barrier.height - 8);
+    } else {
+      ctx.moveTo(barrier.x + 8, barrier.y + barrier.height / 2);
+      ctx.lineTo(barrier.x + barrier.width - 8, barrier.y + barrier.height / 2);
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = "#303128";
+    ctx.font = "700 9px Courier New";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(
+      barrier.color.toUpperCase().slice(0, 1),
+      barrier.x + barrier.width / 2,
+      barrier.y + barrier.height / 2
+    );
+  });
   ctx.restore();
 }
 
@@ -858,6 +951,8 @@ function resetParticles() {
   grainParticles = [];
   mirrorPulse = new Map();
   apertureParticleHits = new Set();
+  barrierContacts = new Set();
+  barrierPulse = new Map();
   wallHit = false;
   chuteHit = false;
   targetHit = false;
@@ -959,6 +1054,17 @@ function updateGrainParticles(deltaSeconds) {
       { x: 316, y: 480, width: 332, height: 44 }
     ];
     if (chuteZones.some(zone => pointInRect(position, zone, particle.size))) chuteHit = true;
+
+    SILO_BARRIERS.forEach(barrier => {
+      if (
+        barrier.active &&
+        pointInRect(position, barrier, particle.size)
+      ) {
+        barrierContacts.add(barrier.color);
+        barrierPulse.set(barrier.id, now);
+        chuteHit = true;
+      }
+    });
   });
 
   updateApertureIndicator();
@@ -1022,6 +1128,7 @@ function render() {
   calculateBeam();
   drawElevatorEnvironment();
   drawSiloChutes();
+  drawSiloBarriers();
   drawGrid();
   drawWalls();
   drawBeam();
